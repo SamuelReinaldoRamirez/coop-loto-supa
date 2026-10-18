@@ -21,7 +21,11 @@ class _PendingJoinRequestsSectionState
 
   bool _loading = true;
   String? _error;
+
   List<Map<String, dynamic>> _requests = [];
+
+  // Identifiants des demandes en cours de traitement.
+  final Set<int> _processingIds = {};
 
   @override
   void initState() {
@@ -41,6 +45,8 @@ class _PendingJoinRequestsSectionState
   }
 
   Future<void> _loadRequests() async {
+    if (!mounted) return;
+
     setState(() {
       _loading = true;
       _error = null;
@@ -54,7 +60,9 @@ class _PendingJoinRequestsSectionState
           .whereType<Map>()
           .where(
             (member) =>
-                member['request_status']?.toString().toLowerCase() ==
+                member['request_status']
+                    ?.toString()
+                    .toLowerCase() ==
                 'pending',
           )
           .map(
@@ -69,16 +77,107 @@ class _PendingJoinRequestsSectionState
         _loading = false;
       });
     } catch (e, stackTrace) {
-      debugPrint('[PendingJoinRequestsSection] Erreur : $e');
+      debugPrint(
+        '[PendingJoinRequestsSection] Erreur de chargement : $e',
+      );
       debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
 
       setState(() {
-        _error = 'Impossible de charger les demandes en attente.';
+        _error =
+            'Impossible de charger les demandes en attente.';
         _loading = false;
       });
     }
+  }
+
+  Future<void> _handleRequest({
+    required Map<String, dynamic> request,
+    required bool accept,
+  }) async {
+    // Le backend renvoie member_id pour identifier la ligne Members.
+    final rawId = request['member_id'] ?? request['id'];
+    final memberId = int.tryParse(rawId?.toString() ?? '');
+
+    if (memberId == null) {
+      _showMessage(
+        'Impossible d’identifier cette demande.',
+        isError: true,
+      );
+      return;
+    }
+
+    if (_processingIds.contains(memberId)) return;
+
+    setState(() {
+      _processingIds.add(memberId);
+    });
+
+    try {
+      if (accept) {
+        await _api.acceptJoinRequest(
+          memberId: memberId,
+        );
+      } else {
+        await _api.rejectJoinRequest(
+          memberId: memberId,
+        );
+      }
+
+      if (!mounted) return;
+
+      _showMessage(
+        accept
+            ? 'Demande acceptée.'
+            : 'Demande refusée.',
+      );
+
+      // La demande traitée ne sera plus affichée.
+      await _loadRequests();
+    } catch (e, stackTrace) {
+      debugPrint(
+        '[PendingJoinRequestsSection] '
+        'Erreur lors du traitement de la demande $memberId : $e',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (!mounted) return;
+
+      _showMessage(
+        _cleanErrorMessage(e),
+        isError: true,
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _processingIds.remove(memberId);
+        });
+      }
+    }
+  }
+
+  String _cleanErrorMessage(Object error) {
+    return error
+        .toString()
+        .replaceFirst(RegExp(r'^Exception:\s*'), '');
+  }
+
+  void _showMessage(
+    String message, {
+    bool isError = false,
+  }) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor:
+              isError ? Theme.of(context).colorScheme.error : null,
+        ),
+      );
   }
 
   @override
@@ -117,6 +216,11 @@ class _PendingJoinRequestsSectionState
           subtitle: const Text(
             'Les nouvelles demandes apparaîtront ici.',
           ),
+          trailing: IconButton(
+            tooltip: 'Actualiser',
+            onPressed: _loadRequests,
+            icon: const Icon(Icons.refresh),
+          ),
         ),
       );
     }
@@ -136,6 +240,12 @@ class _PendingJoinRequestsSectionState
     final name =
         request['pseudo']?.toString() ?? 'Utilisateur inconnu';
 
+    final rawId = request['member_id'] ?? request['id'];
+    final memberId = int.tryParse(rawId?.toString() ?? '');
+
+    final isProcessing = memberId != null &&
+        _processingIds.contains(memberId);
+
     final primaryColor = Theme.of(context).colorScheme.primary;
 
     return Card(
@@ -148,11 +258,12 @@ class _PendingJoinRequestsSectionState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Identité de la personne
+            // Identité de la personne.
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: primaryColor.withOpacity(0.1),
+                  backgroundColor:
+                      primaryColor.withOpacity(0.1),
                   child: Icon(
                     Icons.person_add_alt_1,
                     color: primaryColor,
@@ -161,7 +272,8 @@ class _PendingJoinRequestsSectionState
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
                     children: [
                       Text(
                         name,
@@ -186,20 +298,38 @@ class _PendingJoinRequestsSectionState
 
             const SizedBox(height: 14),
 
-            // Boutons volontairement inactifs pour le moment.
+            // Actions d'acceptation et de refus.
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: null,
+                    onPressed: isProcessing || memberId == null
+                        ? null
+                        : () => _handleRequest(
+                              request: request,
+                              accept: false,
+                            ),
                     child: const Text('Refuser'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton(
-                    onPressed: null,
-                    child: const Text('Accepter'),
+                    onPressed: isProcessing || memberId == null
+                        ? null
+                        : () => _handleRequest(
+                              request: request,
+                              accept: true,
+                            ),
+                    child: isProcessing
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text('Accepter'),
                   ),
                 ),
               ],

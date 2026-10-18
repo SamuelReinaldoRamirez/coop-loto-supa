@@ -9,8 +9,61 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 frontend : 
-flutter emulators --launch Pixel_7_27-07-2025
+flutter emulators --launch Pixel_9_API_35
 flutter run
+
+ou
+
+-----------------------
+arreter les processus bloqués :
+
+powershell.exe -NoProfile -Command 'Get-Process -Name emulator,qemu-system-x86_64 -ErrorAction SilentlyContinue | Stop-Process -Force'
+
+adb kill-server
+adb start-server
+adb devices -l
+
+LANCER EMULATEUR : 
+"$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Pixel_9_API_35 -no-snapshot-load -gpu host -no-boot-anim -verbose 2>&1 | tee /tmp/pixel9-emulator-verbose.log
+
+Les options qui ont permis le démarrage sont :
+- -no-snapshot-load : évite de charger un snapshot de démarrage potentiellement défectueux.
+- -gpu host : utilise l’accélération graphique de la machine.
+- -no-boot-anim : désactive l’animation de démarrage pour accélérer le lancement.
+
+kill : adb -s emulator-5554 emu kill
+
+lancement standard par flutter : 
+command flutter -v emulators --launch Pixel_9_API_35
+-----------------------
+
+-------
+bash rc
+notepad.exe "$(cygpath -w ~/.bashrc)"
+-------
+
+------------
+echo "===== ARRET DES ANCIENS PROCESSUS ====="
+powershell.exe -NoProfile -Command "Get-Process -Name emulator,qemu-system-x86_64 -ErrorAction SilentlyContinue | Stop-Process -Force"
+
+sleep 3
+
+echo
+echo "===== NETTOYAGE ADB ====="
+adb kill-server
+sleep 2
+adb start-server
+
+echo
+echo "===== LANCEMENT DIRECT AVEC JOURNAL NEUF ====="
+nohup "$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" \
+  -avd Pixel_9_API_35 \
+  -no-snapshot-load \
+  -gpu host \
+  -no-boot-anim \
+  -verbose \
+  >/tmp/pixel9-diagnostic-20261017.log 2>&1 &
+-----------
 
 user : 
 user0

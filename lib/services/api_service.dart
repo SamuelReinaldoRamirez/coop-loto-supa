@@ -212,6 +212,42 @@ class ApiService {
     );
   }
 
+  Future<Map<String, dynamic>> acceptJoinRequest({
+    required int memberId,
+  }) async {
+    final endpoint = '/join-requests/$memberId/accept';
+
+    try {
+      final response = await _dio.post(endpoint);
+      return _asMap(response.data, endpoint: endpoint);
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(
+          e,
+          fallback: 'Impossible d’accepter cette demande.',
+        ),
+      );
+    }
+  }
+
+  Future<Map<String, dynamic>> rejectJoinRequest({
+    required int memberId,
+  }) async {
+    final endpoint = '/join-requests/$memberId/reject';
+
+    try {
+      final response = await _dio.post(endpoint);
+      return _asMap(response.data, endpoint: endpoint);
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(
+          e,
+          fallback: 'Impossible de refuser cette demande.',
+        ),
+      );
+    }
+  }
+
   /// Quitte un groupe.
   ///
   /// Endpoint : DELETE /groups/{groupId}/leave
