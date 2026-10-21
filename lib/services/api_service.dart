@@ -248,6 +248,112 @@ class ApiService {
     }
   }
 
+
+  /// Demande à devenir administrateur d'un groupe.
+  ///
+  /// POST /groups/{groupId}/admin-requests
+  Future<Map<String, dynamic>> requestGroupAdmin(
+    int groupId,
+  ) async {
+    const fallback =
+        'Impossible d’envoyer la demande d’administration.';
+
+    final endpoint = '/groups/$groupId/admin-requests';
+
+    try {
+      final response = await _dio.post(endpoint);
+
+      return _asMap(
+        response.data,
+        endpoint: endpoint,
+      );
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(e, fallback: fallback),
+      );
+    }
+  }
+
+  /// Accepte une demande pour devenir administrateur.
+  ///
+  /// POST /admin-requests/{memberId}/accept
+  Future<Map<String, dynamic>> acceptAdminRequest({
+    required int memberId,
+  }) async {
+    final endpoint = '/admin-requests/$memberId/accept';
+
+    try {
+      final response = await _dio.post(endpoint);
+
+      return _asMap(
+        response.data,
+        endpoint: endpoint,
+      );
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(
+          e,
+          fallback:
+              'Impossible d’accepter cette demande d’administration.',
+        ),
+      );
+    }
+  }
+
+  /// Refuse une demande pour devenir administrateur.
+  ///
+  /// POST /admin-requests/{memberId}/reject
+  Future<Map<String, dynamic>> rejectAdminRequest({
+    required int memberId,
+  }) async {
+    final endpoint = '/admin-requests/$memberId/reject';
+
+    try {
+      final response = await _dio.post(endpoint);
+
+      return _asMap(
+        response.data,
+        endpoint: endpoint,
+      );
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(
+          e,
+          fallback:
+              'Impossible de refuser cette demande d’administration.',
+        ),
+      );
+    }
+  }
+
+  /// Promeut un membre accepté au rang d'administrateur.
+  ///
+  /// POST /groups/{groupId}/members/{memberId}/promote-admin
+  Future<Map<String, dynamic>> promoteGroupMember({
+    required int groupId,
+    required int memberId,
+  }) async {
+    final endpoint =
+        '/groups/$groupId/members/$memberId/promote-admin';
+
+    try {
+      final response = await _dio.post(endpoint);
+
+      return _asMap(
+        response.data,
+        endpoint: endpoint,
+      );
+    } on DioException catch (e) {
+      throw Exception(
+        _extractErrorMessage(
+          e,
+          fallback: 'Impossible de promouvoir ce membre.',
+        ),
+      );
+    }
+  }
+
+
   /// Quitte un groupe.
   ///
   /// Endpoint : DELETE /groups/{groupId}/leave
@@ -280,22 +386,7 @@ class ApiService {
     }
   }
 
-  /// Récupère les lignes de la table Members pour un groupe.
-  ///
-  /// Endpoint attendu :
-  /// GET /groups/{groupId}/members
-  ///
-  /// Le backend doit retourner un objet de cette forme :
-  /// {
-  ///   "members": [
-  ///     {
-  ///       "pseudo": "...",
-  ///       "request_status": "accepted",
-  ///       "total_spent": 0
-  ///     }
-  ///   ]
-  /// }
-  ///
+
   /// Cette méthode ne filtre volontairement aucun statut :
   /// les composants Flutter peuvent ainsi distinguer les membres
   /// acceptés des demandes en attente.

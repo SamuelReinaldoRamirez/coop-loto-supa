@@ -20,8 +20,10 @@ class _PendingJoinRequestsSectionState
   final ApiService _api = ApiService();
 
   bool _loading = true;
-  String? _error;
+  bool _canManageRequests = false;
+  bool _permissionsChecked = false;
 
+  String? _error;
   List<Map<String, dynamic>> _requests = [];
 
   // Identifiants des demandes en cours de traitement.
@@ -44,20 +46,108 @@ class _PendingJoinRequestsSectionState
     }
   }
 
+  /// Vérifie les droits à partir des données du backend.
+  ///
+  /// Les boutons sont activés uniquement si l'utilisateur
+  /// est superadministrateur ou administrateur accepté du groupe.
+  Future<bool> _checkPermissions(
+    List<Map<String, dynamic>> members,
+  ) async {
+    try {
+      final me = await _api.fetchMe();
+
+      final dynamic rawUserId = me['id'] ?? me['user_id'];
+      final int? currentUserId =
+          int.tryParse(rawUserId?.toString() ?? '');
+
+      final dynamic rawSuperAdmin =
+          me['isSuperAdmin'] ?? me['is_super_admin'];
+
+      final bool isSuperAdmin =
+          rawSuperAdmin == true ||
+          rawSuperAdmin == 1 ||
+          rawSuperAdmin?.toString().toLowerCase() == 'true' ||
+          rawSuperAdmin?.toString() == '1';
+
+      if (isSuperAdmin) {
+        debugPrint(
+          '[PendingJoinRequestsSection] '
+          'Utilisateur superadministrateur.',
+        );
+        return true;
+      }
+
+      if (currentUserId == null) {
+        debugPrint(
+          '[PendingJoinRequestsSection] '
+          'Identifiant utilisateur introuvable.',
+        );
+        return false;
+      }
+
+      final isGroupAdmin = members.any((member) {
+        final dynamic rawMemberUserId =
+            member['user_id'] ?? member['user'];
+
+        final int? memberUserId =
+            int.tryParse(rawMemberUserId?.toString() ?? '');
+
+        final requestStatus =
+            member['request_status']?.toString().toLowerCase();
+
+        final adminStatus =
+            member['adminStatus']?.toString().toLowerCase();
+
+        return memberUserId == currentUserId &&
+            requestStatus == 'accepted' &&
+            adminStatus == 'accepted';
+      });
+
+      debugPrint(
+        '[PendingJoinRequestsSection] '
+        'userId=$currentUserId, '
+        'isSuperAdmin=$isSuperAdmin, '
+        'isGroupAdmin=$isGroupAdmin',
+      );
+
+      return isGroupAdmin;
+    } catch (e, stackTrace) {
+      // En cas de doute, ne jamais activer les boutons.
+      debugPrint(
+        '[PendingJoinRequestsSection] '
+        'Impossible de vérifier les permissions : $e',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+
+      return false;
+    }
+  }
+
   Future<void> _loadRequests() async {
     if (!mounted) return;
 
     setState(() {
       _loading = true;
       _error = null;
+      _canManageRequests = false;
+      _permissionsChecked = false;
     });
 
     try {
       final allMembers =
           await _api.fetchGroupMembers(widget.groupId);
 
-      final requests = allMembers
+      final members = allMembers
           .whereType<Map>()
+          .map((member) => Map<String, dynamic>.from(member))
+          .toList();
+
+      // Vérifier les permissions indépendamment du chargement
+      // des demandes : si cette vérification échoue, les demandes
+      // restent visibles, mais les boutons restent désactivés.
+      final canManage = await _checkPermissions(members);
+
+      final requests = members
           .where(
             (member) =>
                 member['request_status']
@@ -65,20 +155,20 @@ class _PendingJoinRequestsSectionState
                     .toLowerCase() ==
                 'pending',
           )
-          .map(
-            (member) => Map<String, dynamic>.from(member),
-          )
           .toList();
 
       if (!mounted) return;
 
       setState(() {
         _requests = requests;
+        _canManageRequests = canManage;
+        _permissionsChecked = true;
         _loading = false;
       });
     } catch (e, stackTrace) {
       debugPrint(
-        '[PendingJoinRequestsSection] Erreur de chargement : $e',
+        '[PendingJoinRequestsSection] '
+        'Erreur de chargement : $e',
       );
       debugPrintStack(stackTrace: stackTrace);
 
@@ -87,6 +177,9 @@ class _PendingJoinRequestsSectionState
       setState(() {
         _error =
             'Impossible de charger les demandes en attente.';
+        _requests = [];
+        _canManageRequests = false;
+        _permissionsChecked = false;
         _loading = false;
       });
     }
@@ -96,7 +189,16 @@ class _PendingJoinRequestsSectionState
     required Map<String, dynamic> request,
     required bool accept,
   }) async {
-    // Le backend renvoie member_id pour identifier la ligne Members.
+    // Double vérification côté interface avant l'appel API.
+    if (!_permissionsChecked || !_canManageRequests) {
+      _showMessage(
+        'Seuls les administrateurs du groupe et les '
+        'superadministrateurs peuvent traiter les demandes.',
+        isError: true,
+      );
+      return;
+    }
+
     final rawId = request['member_id'] ?? request['id'];
     final memberId = int.tryParse(rawId?.toString() ?? '');
 
@@ -128,17 +230,15 @@ class _PendingJoinRequestsSectionState
       if (!mounted) return;
 
       _showMessage(
-        accept
-            ? 'Demande acceptée.'
-            : 'Demande refusée.',
+        accept ? 'Demande acceptée.' : 'Demande refusée.',
       );
 
-      // La demande traitée ne sera plus affichée.
       await _loadRequests();
     } catch (e, stackTrace) {
       debugPrint(
         '[PendingJoinRequestsSection] '
-        'Erreur lors du traitement de la demande $memberId : $e',
+        'Erreur lors du traitement de la demande '
+        '$memberId : $e',
       );
       debugPrintStack(stackTrace: stackTrace);
 
@@ -174,8 +274,9 @@ class _PendingJoinRequestsSectionState
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor:
-              isError ? Theme.of(context).colorScheme.error : null,
+          backgroundColor: isError
+              ? Theme.of(context).colorScheme.error
+              : null,
         ),
       );
   }
@@ -226,7 +327,31 @@ class _PendingJoinRequestsSectionState
     }
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!_canManageRequests)
+          Card(
+            color: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHighest,
+            child: const Padding(
+              padding: EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lock_outline),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Seuls les administrateurs du groupe et '
+                      'les superadministrateurs peuvent accepter '
+                      'ou refuser les demandes.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         for (final request in _requests)
           _buildRequestCard(context, request),
       ],
@@ -246,7 +371,18 @@ class _PendingJoinRequestsSectionState
     final isProcessing = memberId != null &&
         _processingIds.contains(memberId);
 
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    // Les actions sont désactivées si :
+    // - l'utilisateur n'a pas les droits ;
+    // - les permissions ne sont pas confirmées ;
+    // - l'identifiant est invalide ;
+    // - la demande est déjà en cours de traitement.
+    final actionsDisabled = !_permissionsChecked ||
+        !_canManageRequests ||
+        memberId == null ||
+        isProcessing;
+
+    final primaryColor =
+        Theme.of(context).colorScheme.primary;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -258,7 +394,6 @@ class _PendingJoinRequestsSectionState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Identité de la personne.
             Row(
               children: [
                 CircleAvatar(
@@ -295,15 +430,12 @@ class _PendingJoinRequestsSectionState
                 ),
               ],
             ),
-
             const SizedBox(height: 14),
-
-            // Actions d'acceptation et de refus.
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: isProcessing || memberId == null
+                    onPressed: actionsDisabled
                         ? null
                         : () => _handleRequest(
                               request: request,
@@ -315,7 +447,7 @@ class _PendingJoinRequestsSectionState
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton(
-                    onPressed: isProcessing || memberId == null
+                    onPressed: actionsDisabled
                         ? null
                         : () => _handleRequest(
                               request: request,

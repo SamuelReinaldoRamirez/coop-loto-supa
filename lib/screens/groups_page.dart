@@ -336,7 +336,7 @@ Widget _buildGroupCard(
 
     // Le backend fournit ce statut pour le groupe concerné.
     final isGroupAdmin =
-        group is Map && group['isGroupAdmin'] == true;
+        group is Map && group['adminStatus'] == "accepted";
 
     return Card(
       margin: const EdgeInsets.only(bottom: 14),

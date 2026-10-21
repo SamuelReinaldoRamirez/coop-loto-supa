@@ -126,7 +126,7 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
         // que si son adhésion la plus récente est acceptée.
         adminStatuses[groupId] =
             status == 'accepted' &&
-            membership['isGroupAdmin'] == true;
+            membership['adminStatus'] == "accepted";
 
         if (status == 'rejected') {
           final rawUpdatedAt = membership['updated_at'];

@@ -109,7 +109,7 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
       }
 
       // Récupération des administrateurs du groupe.
-      // Seuls les membres acceptés ayant isGroupAdmin == true
+      // Seuls les membres acceptés ayant isGroupAdmin == true on plutot adminStatus à "accepted"
       // sont affichés.
       final adminPseudos = <String>{};
 
@@ -124,7 +124,7 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
         final requestStatus =
             row['request_status']?.toString();
 
-        final isGroupAdmin = row['isGroupAdmin'] == true;
+        final isGroupAdmin = row['adminStatus'] == "accepted";
 
         final pseudo = row['pseudo']?.toString().trim();
 
