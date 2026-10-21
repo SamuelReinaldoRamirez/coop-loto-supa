@@ -26,12 +26,17 @@ adb devices -l
 LANCER EMULATEUR : 
 "$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Pixel_9_API_35 -no-snapshot-load -gpu host -no-boot-anim -verbose 2>&1 | tee /tmp/pixel9-emulator-verbose.log
 
+OU
+
+"$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Pixel_9_API_35 -gpu swiftshader -feature -Vulkan -no-snapshot-load -verbose
+
 Les options qui ont permis le démarrage sont :
 - -no-snapshot-load : évite de charger un snapshot de démarrage potentiellement défectueux.
 - -gpu host : utilise l’accélération graphique de la machine.
 - -no-boot-anim : désactive l’animation de démarrage pour accélérer le lancement.
 
 kill : adb -s emulator-5554 emu kill
+adb emu kill
 
 lancement standard par flutter : 
 command flutter -v emulators --launch Pixel_9_API_35
