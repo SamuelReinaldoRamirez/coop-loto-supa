@@ -323,15 +323,20 @@ class _GroupsPageState extends State<GroupsPage> {
     );
   }
 
-  
-  Widget _buildGroupCard(
+
+
+Widget _buildGroupCard(
     BuildContext context, {
     required dynamic group,
     required String name,
     required int? groupId,
   }) {
-    final isLeaving = groupId != null &&
-        _leavingGroupIds.contains(groupId);
+    final isLeaving =
+        groupId != null && _leavingGroupIds.contains(groupId);
+
+    // Le backend fournit ce statut pour le groupe concerné.
+    final isGroupAdmin =
+        group is Map && group['isGroupAdmin'] == true;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
@@ -341,12 +346,7 @@ class _GroupsPageState extends State<GroupsPage> {
         borderRadius: BorderRadius.circular(18),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(
-          left: 8,
-          top: 8,
-          bottom: 8,
-          right: 8,
-        ),
+        padding: const EdgeInsets.all(8),
         child: Row(
           children: [
             Expanded(
@@ -380,8 +380,7 @@ class _GroupsPageState extends State<GroupsPage> {
                         child: Icon(
                           Icons.groups_rounded,
                           size: 28,
-                          color:
-                              Theme.of(context).colorScheme.primary,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
 
@@ -389,16 +388,60 @@ class _GroupsPageState extends State<GroupsPage> {
 
                       Expanded(
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              name,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    name,
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+
+                                if (isGroupAdmin) ...[
+                                  const SizedBox(width: 8),
+
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.orange.withOpacity(0.13),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: Colors.orange.shade700
+                                            .withOpacity(0.5),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.shield_rounded,
+                                          size: 14,
+                                          color: Colors.orange.shade800,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Admin',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.orange.shade800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
+
                             if (groupId != null) ...[
                               const SizedBox(height: 5),
                               Text(
@@ -451,6 +494,7 @@ class _GroupsPageState extends State<GroupsPage> {
       ),
     );
   }
+
 
 
   Widget _buildEmptyState() {

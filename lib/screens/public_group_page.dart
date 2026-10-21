@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -35,6 +34,9 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
   bool _hasRejectedRequest = false;
 
   dynamic _group;
+
+  List<String> _adminPseudos = [];
+
   DateTime? _rejectedAt;
   Timer? _countdownTimer;
 
@@ -95,6 +97,7 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
         );
       }
 
+      // Recherche du groupe.
       dynamic foundGroup;
 
       for (final group in allGroups) {
@@ -105,6 +108,42 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
         }
       }
 
+      // Récupération des administrateurs du groupe.
+      // Seuls les membres acceptés ayant isGroupAdmin == true
+      // sont affichés.
+      final adminPseudos = <String>{};
+
+      for (final member in members) {
+        if (member is! Map) continue;
+
+        final row = Map<String, dynamic>.from(member);
+
+        final memberGroupId =
+            int.tryParse(row['group'].toString());
+
+        final requestStatus =
+            row['request_status']?.toString();
+
+        final isGroupAdmin = row['isGroupAdmin'] == true;
+
+        final pseudo = row['pseudo']?.toString().trim();
+
+        if (memberGroupId == widget.groupId &&
+            requestStatus == 'accepted' &&
+            isGroupAdmin &&
+            pseudo != null &&
+            pseudo.isNotEmpty) {
+          adminPseudos.add(pseudo);
+        }
+      }
+
+      final sortedAdminPseudos = adminPseudos.toList()
+        ..sort(
+          (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
+        );
+
+      // Recherche de la dernière adhésion de l'utilisateur
+      // à ce groupe.
       Map<String, dynamic>? latestMembership;
 
       for (final member in members) {
@@ -156,6 +195,7 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
           _group = foundGroup;
         }
 
+        _adminPseudos = sortedAdminPseudos;
         _rejectedAt = rejectedAt;
         _isMember = status == 'accepted';
         _hasPendingRequest = status == 'pending';
@@ -361,6 +401,68 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
     }
   }
 
+  Widget _buildAdminsCard() {
+    return _buildInformationCard(
+      title: 'Administrateurs du groupe',
+      child: _adminPseudos.isEmpty
+          ? Text(
+              _loading
+                  ? 'Chargement des administrateurs...'
+                  : 'Aucun administrateur à afficher.',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade700,
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final pseudo in _adminPseudos)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.admin_panel_settings_rounded,
+                          color: Colors.deepOrange.shade700,
+                          size: 22,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            pseudo,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.deepOrange.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Admin',
+                            style: TextStyle(
+                              color: Colors.deepOrange.shade700,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final description = _descriptionValue();
@@ -503,6 +605,10 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
 
                       const SizedBox(height: 16),
 
+                      _buildAdminsCard(),
+
+                      const SizedBox(height: 16),
+
                       _buildInformationCard(
                         title: 'Ton statut',
                         child: Column(
@@ -544,8 +650,7 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
                                 ),
                               ),
                             ],
-                            if (_error != null &&
-                                _group != null) ...[
+                            if (_error != null && _group != null) ...[
                               const SizedBox(height: 10),
                               Text(
                                 _error!,
@@ -557,7 +662,9 @@ class _PublicGroupPageState extends State<PublicGroupPage> {
                               TextButton.icon(
                                 onPressed: _loadGroup,
                                 icon: const Icon(Icons.refresh),
-                                label: const Text('Réessayer la vérification'),
+                                label: const Text(
+                                  'Réessayer la vérification',
+                                ),
                               ),
                             ],
                           ],

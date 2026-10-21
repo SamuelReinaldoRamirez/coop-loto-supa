@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,7 +27,9 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
   String? _error;
 
   List<dynamic> _allGroups = [];
+
   Map<int, String?> _membershipStatuses = {};
+  Map<int, bool> _groupAdminStatuses = {};
   Map<int, DateTime> _rejectedAt = {};
 
   Timer? _countdownTimer;
@@ -75,7 +76,8 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
         );
       }
 
-      // Dernière adhésion connue pour chaque groupe.
+      // Recherche de la dernière adhésion connue de l'utilisateur
+      // pour chaque groupe.
       final latestMemberships = <int, Map<String, dynamic>>{};
 
       for (final member in members) {
@@ -97,6 +99,7 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
         }
 
         final previous = latestMemberships[groupId];
+
         final previousId = previous == null
             ? null
             : int.tryParse(previous['id'].toString());
@@ -107,15 +110,23 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
       }
 
       final statuses = <int, String?>{};
+      final adminStatuses = <int, bool>{};
       final rejectionDates = <int, DateTime>{};
 
       for (final entry in latestMemberships.entries) {
         final groupId = entry.key;
         final membership = entry.value;
+
         final status =
             membership['request_status']?.toString();
 
         statuses[groupId] = status;
+
+        // Un utilisateur ne peut être affiché comme admin
+        // que si son adhésion la plus récente est acceptée.
+        adminStatuses[groupId] =
+            status == 'accepted' &&
+            membership['isGroupAdmin'] == true;
 
         if (status == 'rejected') {
           final rawUpdatedAt = membership['updated_at'];
@@ -139,6 +150,7 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
       setState(() {
         _allGroups = allGroups;
         _membershipStatuses = statuses;
+        _groupAdminStatuses = adminStatuses;
         _rejectedAt = rejectionDates;
         _loading = false;
       });
@@ -208,6 +220,7 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
       final name = (group['name'] ?? '')
           .toString()
           .toLowerCase();
+
       final id = (group['id'] ?? '').toString();
 
       return name.contains(query) || id.contains(query);
@@ -338,6 +351,7 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
                       icon: const Icon(Icons.close),
                       onPressed: () {
                         _searchController.clear();
+
                         setState(() {
                           _searchQuery = '';
                         });
@@ -411,11 +425,17 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
   Widget _buildGroupCard(dynamic group) {
     final id = _groupId(group);
     final name = _groupName(group);
-    final status = id == null ? null : _membershipStatuses[id];
+
+    final status = id == null
+        ? null
+        : _membershipStatuses[id];
 
     final isMember = status == 'accepted';
     final isPending = status == 'pending';
     final isRejected = status == 'rejected';
+
+    final isGroupAdmin = id != null &&
+        _groupAdminStatuses[id] == true;
 
     final remainingSeconds =
         id == null ? 0 : _remainingSeconds(id);
@@ -509,6 +529,32 @@ class _SearchGroupsPageState extends State<SearchGroupsPage> {
                                         ? Colors.orange.shade800
                                         : Colors.red,
                                 fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+
+                    // Mention visible uniquement pour un
+                    // administrateur dont l'adhésion est acceptée.
+                    if (isGroupAdmin) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.admin_panel_settings_rounded,
+                            size: 16,
+                            color: Colors.deepOrange.shade700,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(
+                              'Tu es admin de ce groupe',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.deepOrange.shade700,
+                                fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),

@@ -25,6 +25,7 @@ class _HomePageState extends State<HomePage> {
 
   int _credits = 0;
   bool _loadingCredits = true;
+  bool _isSuperAdmin = false;
 
   final List<String> _titles = [
     'Mes groupes',
@@ -37,26 +38,31 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _loadCredits();
+    _loadUserInfo();
   }
 
-  Future<void> _loadCredits() async {
+  Future<void> _loadUserInfo() async {
     try {
       final user = await _api.fetchMe();
 
       if (!mounted) return;
 
       setState(() {
-        _credits = user['credits'] ?? 0;
+        _credits = (user['credits'] as num?)?.toInt() ?? 0;
+        _isSuperAdmin = user['isSuperAdmin'] == true;
         _loadingCredits = false;
       });
+
+      print('[Home] Crédits : $_credits');
+      print('[Home] Super admin : $_isSuperAdmin');
     } catch (e) {
-      print('[Home] Error loading credits: $e');
+      print('[Home] Erreur lors du chargement des informations : $e');
 
       if (!mounted) return;
 
       setState(() {
         _loadingCredits = false;
+        _isSuperAdmin = false;
       });
     }
   }
@@ -82,13 +88,27 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Coop Loto ${widget.username}',
+        title: RichText(
+          text: TextSpan(
+            style: Theme.of(context).appBarTheme.titleTextStyle ??
+                Theme.of(context).textTheme.titleLarge,
+            children: [
+              const TextSpan(
+                text: 'Coop Loto ',
+              ),
+              TextSpan(
+                text: widget.username,
+                style: TextStyle(
+                  color: _isSuperAdmin ? Colors.orange : null,
+                  fontWeight:
+                      _isSuperAdmin ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ),
         ),
         centerTitle: true,
-
         actions: [
-
           // =========================
           // CRÉDITS
           // =========================
@@ -113,14 +133,11 @@ class _HomePageState extends State<HomePage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-
                     const Icon(
                       Icons.credit_card,
                       size: 20,
                     ),
-
                     const SizedBox(width: 5),
-
                     _loadingCredits
                         ? const SizedBox(
                             width: 14,
@@ -135,9 +152,7 @@ class _HomePageState extends State<HomePage> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-
                     const SizedBox(width: 2),
-
                     const Icon(
                       Icons.add_circle_outline,
                       size: 18,
@@ -149,7 +164,7 @@ class _HomePageState extends State<HomePage> {
           ),
 
           // =========================
-          // SETTINGS
+          // PARAMÈTRES
           // =========================
 
           PopupMenuButton<String>(
@@ -169,33 +184,23 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
 
-      // body: Center(
-      //   child: Text(
-      //     _titles[_currentIndex],
-      //     style: const TextStyle(
-      //       fontSize: 28,
-      //       fontWeight: FontWeight.bold,
-      //     ),
-      //   ),
-      // ),
       body: Center(
         child: _currentIndex == 1
-        ? SearchGroupsPage(
-            username: widget.username,
-          )
-        : Text(
-            _titles[_currentIndex],
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+            ? SearchGroupsPage(
+                username: widget.username,
+              )
+            : Text(
+                _titles[_currentIndex],
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
       ),
 
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         type: BottomNavigationBarType.fixed,
-
         onTap: (index) {
           if (index == 0) {
             context.go(
@@ -214,7 +219,6 @@ class _HomePageState extends State<HomePage> {
             _currentIndex = index;
           });
         },
-
         items: const [
           BottomNavigationBarItem(
             icon: Icon(Icons.group),
