@@ -1,0 +1,133 @@
+
+-- ============================================================================
+-- PARCOURS 2 - BLOC 2 : RESTAURATION DE L'ÉTAT DE SORTIE DU PARCOURS 1
+--
+-- À exécuter après le parcours 2, même si le test a échoué en cours de route.
+--
+-- État restauré :
+--   - userTest : aucune ligne Members.
+--   - adminGlobalExterneTest : aucune ligne Members pour groupTest.
+--   - adminGlobalMembreTest : état antérieur restauré.
+--   - adminGroupeTest : état antérieur restauré.
+-- ============================================================================
+
+BEGIN;
+
+-- ============================================================================
+-- 1. VÉRIFICATION DE LA SAUVEGARDE
+-- ============================================================================
+
+DO $$
+BEGIN
+    IF to_regclass('public."Parcours2_Members_Backup"') IS NULL THEN
+        RAISE EXCEPTION
+            'Sauvegarde introuvable : impossible de restaurer les anciens membres.';
+    END IF;
+END $$;
+
+
+-- ============================================================================
+-- 2. SUPPRESSION DES MODIFICATIONS DU PARCOURS 2
+-- ============================================================================
+
+-- userTest doit retrouver l'état de sortie du parcours 1 :
+-- aucune ligne Members, quel que soit le groupe.
+
+DELETE FROM public."Members" AS m
+USING public."Users" AS u
+WHERE m."user" = u.id
+  AND u.pseudo = 'userTest';
+
+
+-- adminGlobalExterneTest reste extérieur à groupTest.
+
+DELETE FROM public."Members" AS m
+USING public."Users" AS u,
+      public."Groups" AS g
+WHERE m."user" = u.id
+  AND m."group" = g.id
+  AND u.pseudo = 'adminGlobalExterneTest'
+  AND g.name = 'groupTest';
+
+
+-- ============================================================================
+-- 3. RESTAURATION DES ANCIENNES LIGNES DES COMPTES ADMINISTRATEURS
+-- ============================================================================
+
+DELETE FROM public."Members" AS m
+USING public."Users" AS u,
+      public."Groups" AS g
+WHERE m."user" = u.id
+  AND m."group" = g.id
+  AND u.pseudo IN ('adminGlobalMembreTest', 'adminGroupeTest')
+  AND g.name = 'groupTest';
+
+
+-- Les colonnes et leur ordre sont identiques à ceux de la table sauvegardée,
+-- créée par CREATE TABLE AS SELECT m.*.
+
+INSERT INTO public."Members"
+SELECT *
+FROM public."Parcours2_Members_Backup";
+
+
+-- ============================================================================
+-- 4. VÉRIFICATION DE LA RESTAURATION
+-- ============================================================================
+
+DO $$
+DECLARE
+    user_test_id INTEGER;
+    admin_externe_id INTEGER;
+    group_test_id INTEGER;
+BEGIN
+    SELECT id INTO user_test_id
+    FROM public."Users"
+    WHERE pseudo = 'userTest';
+
+    SELECT id INTO admin_externe_id
+    FROM public."Users"
+    WHERE pseudo = 'adminGlobalExterneTest';
+
+    SELECT id INTO group_test_id
+    FROM public."Groups"
+    WHERE name = 'groupTest';
+
+
+    IF EXISTS (
+        SELECT 1
+        FROM public."Members"
+        WHERE "user" = user_test_id
+    ) THEN
+        RAISE EXCEPTION
+            'Restauration échouée : userTest possède encore une ligne Members.';
+    END IF;
+
+
+    IF EXISTS (
+        SELECT 1
+        FROM public."Members"
+        WHERE "user" = admin_externe_id
+          AND "group" = group_test_id
+    ) THEN
+        RAISE EXCEPTION
+            'Restauration échouée : adminGlobalExterneTest est membre de groupTest.';
+    END IF;
+
+
+    RAISE NOTICE '==============================================';
+    RAISE NOTICE 'PARCOURS 2 : RESTAURATION TERMINÉE';
+    RAISE NOTICE '==============================================';
+    RAISE NOTICE 'userTest : aucune ligne Members.';
+    RAISE NOTICE 'adminGlobalExterneTest : extérieur à groupTest.';
+    RAISE NOTICE 'Anciennes lignes des deux administrateurs restaurées.';
+END $$;
+
+
+-- ============================================================================
+-- 5. SUPPRESSION DE LA TABLE DE SAUVEGARDE
+-- ============================================================================
+
+DROP TABLE public."Parcours2_Members_Backup";
+
+COMMIT;

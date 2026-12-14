@@ -10,6 +10,7 @@ python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 frontend : 
 flutter emulators --launch Pixel_9_API_35
+flutter emulators --launch Pixel_7_API_VanillaIceCream
 flutter run
 
 ou
@@ -78,7 +79,24 @@ adminsam
 aaaaaa
 
 lancer les tests :
-flutter test integration_test/navigation_test.dart
+
+flutter test integration_test/parcours_1_auth_navigation_test.dart -d emulator-5554 \
+  --dart-define=TEST_USER_PASSWORD="aaaaaa" \
+  --dart-define=TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD="aaaaaa"
+
+
+flutter test integration_test/parcours_2.dart -d emulator-5554 \
+  --dart-define=TEST_USER_PASSWORD="aaaaaa" \
+  --dart-define=TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD="aaaaaa" \
+  --dart-define=TEST_ADMIN_GLOBAL_MEMBRE_PASSWORD="aaaaaa" \
+  --dart-define=TEST_ADMIN_GROUPE_PASSWORD="aaaaaa"
+
+
+flutter test integration_test\parcours_3_refus_cooldown_test.dart `
+  --dart-define=TEST_USER_PASSWORD=<aaaaaa> `
+  --dart-define=TEST_MEMBER_PASSWORD=<aaaaaa> `
+  --dart-define=TEST_ADMIN_GROUPE_PASSWORD=<aaaaaa> `
+  --dart-define=TEST_PARCOURS3_PHASE=refus
 
 dans li/services/api_service.dart, on choisit le back à questionner : 
 
@@ -101,3 +119,16 @@ A few resources to get you started if this is your first Flutter project:
 For help getting started with Flutter development, view the
 [online documentation](https://docs.flutter.dev/), which offers tutorials,
 samples, guidance on mobile development, and a full API reference.
+
+## Tests d'intégration (Git Bash)
+
+Avec l'émulateur Android déjà démarré, depuis la racine du projet :
+
+```bash
+py integration_test/run_all_parcours.py -d emulator-5554
+```
+
+Le lanceur restaure l'état de référence via `sql_scripts/reset_test_suite.sql`
+avant la suite, exécute la préparation SQL disponible avant chaque parcours,
+puis restaure la base à la fin ou après un échec. Il vérifie d'abord que les
+comptes de test des parcours 1 à 6 existent dans `public."Users"`.

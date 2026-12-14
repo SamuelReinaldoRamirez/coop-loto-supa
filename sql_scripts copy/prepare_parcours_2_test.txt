@@ -1,0 +1,422 @@
+
+BEGIN;
+
+DO $$
+DECLARE
+    v_group_id BIGINT;
+
+    v_user_test_id BIGINT;
+    v_admin_externe_id BIGINT;
+    v_admin_membre_id BIGINT;
+    v_admin_groupe_id BIGINT;
+
+    v_password TEXT;
+    v_next_id BIGINT;
+    v_count INTEGER;
+
+BEGIN
+
+    RAISE NOTICE '';
+    RAISE NOTICE '================================================';
+    RAISE NOTICE ' PREPARATION DU PARCOURS 2';
+    RAISE NOTICE '================================================';
+
+
+    -- =========================================================
+    -- ETAPE 1 : RECUPERATION DES COMPTES ET DU GROUPE
+    -- =========================================================
+
+    RAISE NOTICE '[1/6] Vérification des comptes existants...';
+
+    SELECT id, password
+    INTO v_user_test_id, v_password
+    FROM public."Users"
+    WHERE pseudo = 'userTest';
+
+    IF v_user_test_id IS NULL THEN
+        RAISE EXCEPTION 'userTest introuvable.';
+    END IF;
+
+    IF v_password IS NULL THEN
+        RAISE EXCEPTION 'Mot de passe de userTest introuvable.';
+    END IF;
+
+
+    SELECT id
+    INTO v_admin_externe_id
+    FROM public."Users"
+    WHERE pseudo = 'adminGlobalExterneTest';
+
+    IF v_admin_externe_id IS NULL THEN
+        RAISE EXCEPTION 'adminGlobalExterneTest introuvable.';
+    END IF;
+
+
+    SELECT id
+    INTO v_group_id
+    FROM public."Groups"
+    WHERE name = 'groupTest';
+
+    IF v_group_id IS NULL THEN
+        RAISE EXCEPTION 'groupTest introuvable.';
+    END IF;
+
+
+    RAISE NOTICE 'userTest : ID %', v_user_test_id;
+    RAISE NOTICE 'adminGlobalExterneTest : ID %', v_admin_externe_id;
+    RAISE NOTICE 'groupTest : ID %', v_group_id;
+
+
+    -- =========================================================
+    -- ETAPE 2 : CREATION DES COMPTES MANQUANTS
+    -- =========================================================
+
+    RAISE NOTICE '[2/6] Création des comptes manquants...';
+
+
+    -- ---------------------------------------------------------
+    -- adminGlobalMembreTest
+    -- Utilisateur normal, futur membre simple de groupTest.
+    -- ---------------------------------------------------------
+
+    SELECT id
+    INTO v_admin_membre_id
+    FROM public."Users"
+    WHERE pseudo = 'adminGlobalMembreTest';
+
+    IF v_admin_membre_id IS NULL THEN
+
+        SELECT COALESCE(MAX(id), 0) + 1
+        INTO v_next_id
+        FROM public."Users";
+
+        INSERT INTO public."Users" (
+            id,
+            pseudo,
+            password,
+            credits,
+            "isSuperAdmin",
+            email,
+            "verifiedEmail"
+        )
+        VALUES (
+            v_next_id,
+            'adminGlobalMembreTest',
+            v_password,
+            0,
+            FALSE,
+            'adminglobalmembre@coop-loto.test',
+            TRUE
+        );
+
+        v_admin_membre_id := v_next_id;
+
+        RAISE NOTICE 'Création adminGlobalMembreTest : ID %',
+            v_admin_membre_id;
+
+    ELSE
+
+        RAISE NOTICE 'adminGlobalMembreTest existe déjà.';
+
+    END IF;
+
+
+    -- ---------------------------------------------------------
+    -- adminGroupeTest
+    -- Utilisateur normal, futur administrateur de groupTest.
+    -- ---------------------------------------------------------
+
+    SELECT id
+    INTO v_admin_groupe_id
+    FROM public."Users"
+    WHERE pseudo = 'adminGroupeTest';
+
+    IF v_admin_groupe_id IS NULL THEN
+
+        SELECT COALESCE(MAX(id), 0) + 1
+        INTO v_next_id
+        FROM public."Users";
+
+        INSERT INTO public."Users" (
+            id,
+            pseudo,
+            password,
+            credits,
+            "isSuperAdmin",
+            email,
+            "verifiedEmail"
+        )
+        VALUES (
+            v_next_id,
+            'adminGroupeTest',
+            v_password,
+            0,
+            FALSE,
+            'admingroupe@coop-loto.test',
+            TRUE
+        );
+
+        v_admin_groupe_id := v_next_id;
+
+        RAISE NOTICE 'Création adminGroupeTest : ID %',
+            v_admin_groupe_id;
+
+    ELSE
+
+        RAISE NOTICE 'adminGroupeTest existe déjà.';
+
+    END IF;
+
+
+    -- =========================================================
+    -- ETAPE 3 : CONFIGURATION DES ROLES GLOBAUX
+    -- =========================================================
+
+    RAISE NOTICE '[3/6] Configuration des rôles globaux...';
+
+    -- userTest : utilisateur normal
+    UPDATE public."Users"
+    SET "isSuperAdmin" = FALSE
+    WHERE id = v_user_test_id;
+
+    -- adminGlobalExterneTest : superadministrateur global
+    UPDATE public."Users"
+    SET "isSuperAdmin" = TRUE
+    WHERE id = v_admin_externe_id;
+
+    -- adminGlobalMembreTest : utilisateur normal
+    UPDATE public."Users"
+    SET "isSuperAdmin" = FALSE
+    WHERE id = v_admin_membre_id;
+
+    -- adminGroupeTest : utilisateur normal
+    UPDATE public."Users"
+    SET "isSuperAdmin" = FALSE
+    WHERE id = v_admin_groupe_id;
+
+    RAISE NOTICE 'Rôles globaux configurés.';
+
+
+    -- =========================================================
+    -- ETAPE 4 : NETTOYAGE DES ANCIENNES APPARTENANCES
+    -- =========================================================
+
+    RAISE NOTICE '[4/6] Nettoyage des anciennes appartenances...';
+
+    -- On supprime toutes les appartenances des quatre comptes.
+    -- Cela garantit un état initial identique à chaque exécution.
+
+    DELETE FROM public."Members"
+    WHERE "user" IN (
+        v_user_test_id,
+        v_admin_externe_id,
+        v_admin_membre_id,
+        v_admin_groupe_id
+    );
+
+    RAISE NOTICE 'Anciennes appartenances supprimées.';
+
+
+    -- =========================================================
+    -- ETAPE 5 : CREATION DES APPARTENANCES NECESSAIRES
+    -- =========================================================
+
+    RAISE NOTICE '[5/6] Création des appartenances...';
+
+
+    -- ---------------------------------------------------------
+    -- adminGlobalMembreTest
+    -- Membre accepté, PAS administrateur du groupe.
+    -- ---------------------------------------------------------
+
+    SELECT COALESCE(MAX(id), 0) + 1
+    INTO v_next_id
+    FROM public."Members";
+
+    INSERT INTO public."Members" (
+        id,
+        "user",
+        "group",
+        request_status,
+        "adminStatus",
+        total_spent,
+        created_at,
+        updated_at
+    )
+    VALUES (
+        v_next_id,
+        v_admin_membre_id,
+        v_group_id,
+        'accepted',
+        NULL,
+        0,
+        NOW(),
+        NOW()
+    );
+
+    RAISE NOTICE 'adminGlobalMembreTest : membre accepté, non administrateur.';
+
+
+    -- ---------------------------------------------------------
+    -- adminGroupeTest
+    -- Membre accepté ET administrateur du groupe.
+    -- ---------------------------------------------------------
+
+    SELECT COALESCE(MAX(id), 0) + 1
+    INTO v_next_id
+    FROM public."Members";
+
+    INSERT INTO public."Members" (
+        id,
+        "user",
+        "group",
+        request_status,
+        "adminStatus",
+        total_spent,
+        created_at,
+        updated_at
+    )
+    VALUES (
+        v_next_id,
+        v_admin_groupe_id,
+        v_group_id,
+        'accepted',
+        'accepted',
+        0,
+        NOW(),
+        NOW()
+    );
+
+    RAISE NOTICE 'adminGroupeTest : membre accepté et administrateur.';
+
+
+    -- =========================================================
+    -- ETAPE 6 : VERIFICATION DE TOUTES LES CONDITIONS INITIALES
+    -- =========================================================
+
+    RAISE NOTICE '[6/6] Vérification des conditions initiales...';
+
+
+    -- ---------------------------------------------------------
+    -- Vérification des rôles globaux
+    -- ---------------------------------------------------------
+
+    IF EXISTS (
+        SELECT 1
+        FROM public."Users"
+        WHERE
+            (
+                pseudo = 'adminGlobalExterneTest'
+                AND "isSuperAdmin" IS DISTINCT FROM TRUE
+            )
+            OR
+            (
+                pseudo IN (
+                    'userTest',
+                    'adminGlobalMembreTest',
+                    'adminGroupeTest'
+                )
+                AND "isSuperAdmin" IS DISTINCT FROM FALSE
+            )
+    ) THEN
+        RAISE EXCEPTION 'ERREUR : rôles globaux incorrects.';
+    END IF;
+
+
+    -- ---------------------------------------------------------
+    -- userTest : aucune appartenance
+    -- ---------------------------------------------------------
+
+    IF EXISTS (
+        SELECT 1
+        FROM public."Members"
+        WHERE "user" = v_user_test_id
+    ) THEN
+        RAISE EXCEPTION 'ERREUR : userTest possède une appartenance.';
+    END IF;
+
+
+    -- ---------------------------------------------------------
+    -- adminGlobalExterneTest : aucune appartenance
+    -- ---------------------------------------------------------
+
+    IF EXISTS (
+        SELECT 1
+        FROM public."Members"
+        WHERE "user" = v_admin_externe_id
+    ) THEN
+        RAISE EXCEPTION 'ERREUR : adminGlobalExterneTest possède une appartenance.';
+    END IF;
+
+
+    -- ---------------------------------------------------------
+    -- adminGlobalMembreTest : membre accepté, non-admin
+    -- ---------------------------------------------------------
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM public."Members"
+    WHERE "user" = v_admin_membre_id
+      AND "group" = v_group_id
+      AND request_status = 'accepted'
+      AND "adminStatus" IS NULL;
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'ERREUR : adminGlobalMembreTest : % ligne(s) conforme(s), attendu 1.',
+            v_count;
+    END IF;
+
+
+    -- ---------------------------------------------------------
+    -- adminGroupeTest : membre accepté et admin accepté
+    -- ---------------------------------------------------------
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM public."Members"
+    WHERE "user" = v_admin_groupe_id
+      AND "group" = v_group_id
+      AND request_status = 'accepted'
+      AND "adminStatus" = 'accepted';
+
+    IF v_count <> 1 THEN
+        RAISE EXCEPTION
+            'ERREUR : adminGroupeTest : % ligne(s) conforme(s), attendu 1.',
+            v_count;
+    END IF;
+
+
+    -- ---------------------------------------------------------
+    -- Vérification qu'il n'existe pas d'autre appartenance
+    -- pour les deux comptes membres.
+    -- ---------------------------------------------------------
+
+    IF (
+        SELECT COUNT(*)
+        FROM public."Members"
+        WHERE "user" = v_admin_membre_id
+    ) <> 1 THEN
+        RAISE EXCEPTION
+            'ERREUR : adminGlobalMembreTest possède plusieurs appartenances.';
+    END IF;
+
+    IF (
+        SELECT COUNT(*)
+        FROM public."Members"
+        WHERE "user" = v_admin_groupe_id
+    ) <> 1 THEN
+        RAISE EXCEPTION
+            'ERREUR : adminGroupeTest possède plusieurs appartenances.';
+    END IF;
+
+
+    RAISE NOTICE '';
+    RAISE NOTICE '================================================';
+    RAISE NOTICE ' PREPARATION PARCOURS 2 TERMINEE';
+    RAISE NOTICE ' TOUTES LES VERIFICATIONS SONT OK';
+    RAISE NOTICE '================================================';
+
+END $$;
+
+COMMIT;
