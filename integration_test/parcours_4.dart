@@ -41,7 +41,7 @@ void main() {
       await login(tester, pseudo: _globalAdmin, password: _globalAdminPassword);
       final globalProfile = await fetchMe(tester);
       expect(globalProfile['isSuperAdmin'], isTrue);
-      _expectGlobalAdminNameOrange(tester);
+      await _expectGlobalAdminNameOrange(tester);
       await _openAndCheckGroup(tester, expectedAdminPseudo: _groupAdmin);
       expect(find.text('Promouvoir admin'), findsWidgets);
       final groupId = await _groupId(tester);
@@ -60,7 +60,7 @@ void main() {
       );
       final groupAdminProfile = await fetchMe(tester);
       expect(groupAdminProfile['isSuperAdmin'], isNot(true));
-      _expectUsernameNotOrange(tester, _groupAdmin);
+      await _expectUsernameNotOrange(tester, _groupAdmin);
       await _openAndCheckGroup(tester, expectedAdminPseudo: _groupAdmin);
       expect(find.text('Promouvoir admin'), findsWidgets);
 
@@ -75,6 +75,11 @@ void main() {
       expect(initialMember['request_status'], 'accepted');
       expect(initialMember['adminStatus'], isNot('accepted'));
       await openGroupMenu(tester);
+      await waitFor(
+        tester,
+        find.text('Demander à devenir admin', skipOffstage: false),
+        'action de demande d’administration chargée',
+      );
       await waitFor(tester, find.text(_member), 'carte de membreTest');
       await scrollToText(tester, 'Demander à devenir admin');
       expect(find.text('Promouvoir admin'), findsNothing);
@@ -100,19 +105,28 @@ void main() {
         password: _groupAdminPassword,
       );
       await openGroupMenu(tester);
+      await waitFor(
+        tester,
+        find.text('Demande d’administration', skipOffstage: false),
+        'demande d’administration chargée',
+      );
       await scrollToText(tester, 'Demande d’administration');
       expect(find.text(_member), findsWidgets);
       expect(find.text('Accepter'), findsOneWidget);
       expect(find.text('Refuser'), findsOneWidget);
       await tester.tap(find.text('Refuser'));
-      await waitFor(
+      memberRows = await _waitForAdminRequestDecision(
         tester,
-        find.text('Demande d’administration refusée.'),
-        'refus de demande de promotion',
+        groupId: groupId,
+        pseudo: _member,
       );
 
-      memberRows = await fetchGroupMembers(tester, groupId);
       membership = _membership(memberRows, _member, groupId);
+      expect(
+        membership['adminStatus']?.toString().toLowerCase(),
+        isNot('pending'),
+        reason: 'Le refus doit mettre fin à la demande de promotion.',
+      );
       expect(
         membership['adminStatus']?.toString().toLowerCase(),
         isNot('accepted'),
@@ -181,7 +195,8 @@ Future<void> _openAndCheckGroup(
   expect(membership['adminStatus'], 'accepted');
 }
 
-void _expectGlobalAdminNameOrange(WidgetTester tester) {
+Future<void> _expectGlobalAdminNameOrange(WidgetTester tester) async {
+  await _waitForHomeProfileLoaded(tester);
   final richText = find.byWidgetPredicate(
     (widget) =>
         widget is RichText && widget.text.toPlainText().contains(_globalAdmin),
@@ -195,7 +210,11 @@ void _expectGlobalAdminNameOrange(WidgetTester tester) {
   expect(adminSpan.style?.fontWeight, FontWeight.bold);
 }
 
-void _expectUsernameNotOrange(WidgetTester tester, String pseudo) {
+Future<void> _expectUsernameNotOrange(
+  WidgetTester tester,
+  String pseudo,
+) async {
+  await _waitForHomeProfileLoaded(tester);
   final richText = find.byWidgetPredicate(
     (widget) =>
         widget is RichText && widget.text.toPlainText().contains(pseudo),
@@ -207,6 +226,27 @@ void _expectUsernameNotOrange(WidgetTester tester, String pseudo) {
   );
   expect(userSpan.style?.color, isNot(Colors.orange));
   expect(userSpan.style?.fontWeight, isNot(FontWeight.bold));
+}
+
+Future<void> _waitForHomeProfileLoaded(WidgetTester tester) async {
+  final loadingIndicator = find.descendant(
+    of: find.byType(AppBar),
+    matching: find.byType(CircularProgressIndicator),
+  );
+
+  for (var attempt = 0; attempt < 200; attempt++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (loadingIndicator.evaluate().isEmpty) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+  }
+
+  expect(
+    loadingIndicator,
+    findsNothing,
+    reason: 'Le profil Home doit finir de charger avant de vérifier son style.',
+  );
 }
 
 Future<int> _groupId(WidgetTester tester) async {
@@ -237,6 +277,50 @@ Map<String, dynamic> _membership(
   return membership!;
 }
 
+Future<List<dynamic>> _waitForAdminRequestDecision(
+  WidgetTester tester, {
+  required int groupId,
+  required String pseudo,
+}) async {
+  for (var attempt = 0; attempt < 30; attempt++) {
+    final members = await fetchGroupMembers(tester, groupId);
+    final membership = _membership(members, pseudo, groupId);
+    final status = membership['adminStatus']?.toString().toLowerCase();
+    if (status != 'pending') return members;
+
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+  }
+
+  throw TestFailure(
+    'La demande d’administration de $pseudo est toujours pending '
+    'après 6 secondes.',
+  );
+}
+
+Future<List<dynamic>> _waitForAdminPromotion(
+  WidgetTester tester, {
+  required int groupId,
+  required String pseudo,
+}) async {
+  for (var attempt = 0; attempt < 30; attempt++) {
+    final members = await fetchGroupMembers(tester, groupId);
+    final membership = _membership(members, pseudo, groupId);
+    if (membership['adminStatus']?.toString().toLowerCase() == 'accepted') {
+      return members;
+    }
+
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+  }
+
+  throw TestFailure(
+    'La promotion de $pseudo n’est toujours pas confirmée après 6 secondes.',
+  );
+}
+
 Future<void> _expectPromotionDeniedForMember(
   WidgetTester tester, {
   required int groupId,
@@ -244,21 +328,31 @@ Future<void> _expectPromotionDeniedForMember(
   final rows = await fetchGroupMembers(tester, groupId);
   final admin = _membership(rows, _groupAdmin, groupId);
   final memberId = toInt(admin['member_id'] ?? admin['id']);
-  var denied = false;
-  try {
-    await runApi(
-      tester,
-      () => testApi.promoteGroupMember(groupId: groupId, memberId: memberId),
-    );
-  } on Exception catch (error) {
-    denied = true;
-    debugPrint('[PARCOURS 4] Promotion non autorisée : $error');
-  }
+  String? denialMessage;
+  final promotionSucceeded = await tester.runAsync<bool>(() async {
+    try {
+      await testApi.promoteGroupMember(groupId: groupId, memberId: memberId);
+      return true;
+    } on Exception catch (error) {
+      denialMessage = error.toString();
+      debugPrint('[PARCOURS 4] Promotion non autorisée : $error');
+      return false;
+    }
+  });
+
   expect(
-    denied,
-    isTrue,
+    promotionSucceeded,
+    isFalse,
     reason: 'Le backend doit refuser la promotion demandée par un membre.',
   );
+  expect(
+    denialMessage,
+    contains(
+      'Action réservée aux administrateurs du groupe et aux superadministrateurs.',
+    ),
+    reason: 'Le backend doit refuser cette promotion pour manque de droits.',
+  );
+
   final after = await fetchGroupMembers(tester, groupId);
   expect(_membership(after, _groupAdmin, groupId)['adminStatus'], 'accepted');
 }
@@ -274,7 +368,12 @@ Future<void> _promoteMemberFromGroupAdmin(
   expect(target['adminStatus'], isNot('accepted'));
 
   await openGroupMenu(tester);
-  await scrollToText(tester, 'Promouvoir admin');
+  await waitFor(
+    tester,
+    find.text(targetPseudo, skipOffstage: false),
+    'carte de $targetPseudo chargée',
+  );
+  await scrollToText(tester, targetPseudo);
 
   final card = find.ancestor(
     of: find.text(targetPseudo),
@@ -285,16 +384,17 @@ Future<void> _promoteMemberFromGroupAdmin(
     matching: find.text('Promouvoir admin'),
   );
   await waitFor(tester, promote, 'action de promotion pour $targetPseudo');
+  await tester.ensureVisible(promote.first);
+  await tester.pumpAndSettle();
   await tester.tap(promote);
   await waitFor(tester, find.text('Promouvoir'), 'confirmation de promotion');
   await tester.tap(find.text('Promouvoir'));
-  await waitFor(
-    tester,
-    find.text('$targetPseudo est maintenant administrateur.'),
-    'promotion confirmée',
-  );
 
-  final after = await fetchGroupMembers(tester, groupId);
+  final after = await _waitForAdminPromotion(
+    tester,
+    groupId: groupId,
+    pseudo: targetPseudo,
+  );
   expect(_membership(after, targetPseudo, groupId)['adminStatus'], 'accepted');
 }
 

@@ -20,6 +20,11 @@ PASSWORD_DEFAULTS = {
     "TEST_MEMBER_PASSWORD": "aaaaaa",
 }
 
+PASSWORD_FALLBACKS = {
+    "TEST_ADMIN_GLOBAL_PASSWORD": "TEST_USER_PASSWORD",
+    "TEST_MEMBER_PASSWORD": "TEST_USER_PASSWORD",
+}
+
 
 def load_dotenv_file(dotenv_path: Path) -> None:
     if not dotenv_path.is_file():
@@ -58,13 +63,13 @@ def execute_sql_script(sql_path: Path, database_url: str) -> None:
             "Installez-le avec : py -m pip install psycopg2-binary"
         ) from error
 
-    print(f"[SQL] Execution de {sql_path.name}")
+    print(f"[SQL] Execution de {sql_path.name}", flush=True)
     connection = psycopg2.connect(database_url)
     try:
         with connection.cursor() as cursor:
             cursor.execute(sql_path.read_text(encoding="utf-8"))
         connection.commit()
-        print(f"[SQL] {sql_path.name} execute avec succes.")
+        print(f"[SQL] {sql_path.name} execute avec succes.", flush=True)
     except Exception:
         connection.rollback()
         raise
@@ -72,7 +77,7 @@ def execute_sql_script(sql_path: Path, database_url: str) -> None:
         connection.close()
 
 
-def dart_defines(parcours: int, phase: str) -> list[str]:
+def dart_defines(parcours: int) -> list[str]:
     names = {
         1: ["TEST_USER_PASSWORD", "TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD"],
         2: [
@@ -83,7 +88,7 @@ def dart_defines(parcours: int, phase: str) -> list[str]:
         ],
         3: [
             "TEST_USER_PASSWORD",
-            "TEST_MEMBER_PASSWORD",
+            "TEST_ADMIN_GLOBAL_MEMBRE_PASSWORD",
             "TEST_ADMIN_GROUPE_PASSWORD",
         ],
         4: [
@@ -96,22 +101,25 @@ def dart_defines(parcours: int, phase: str) -> list[str]:
         6: ["TEST_ADMIN_GLOBAL_PASSWORD", "TEST_MEMBER_PASSWORD"],
     }
 
-    defines = [
-        f"--dart-define={name}={os.getenv(name, PASSWORD_DEFAULTS[name])}"
-        for name in names[parcours]
-    ]
-    if parcours == 3:
-        defines.append(f"--dart-define=TEST_PARCOURS3_PHASE={phase}")
+    defines = []
+    for name in names[parcours]:
+        password = os.getenv(name)
+        if password is None:
+            fallback = PASSWORD_FALLBACKS.get(name)
+            password = os.getenv(fallback) if fallback else None
+        if password is None:
+            password = PASSWORD_DEFAULTS[name]
+        defines.append(f"--dart-define={name}={password}")
     return defines
 
 
-def execute_flutter_test(test_path: Path, emulator_id: str, parcours: int, phase: str) -> None:
+def execute_flutter_test(test_path: Path, emulator_id: str, parcours: int) -> None:
     arguments = [
         "test",
         str(test_path.relative_to(ROOT_DIR)),
         "-d",
         emulator_id,
-        *dart_defines(parcours, phase),
+        *dart_defines(parcours),
     ]
     print(f"[FLUTTER] Lancement de {test_path.name} sur {emulator_id}.")
     environment = os.environ.copy()
@@ -153,51 +161,52 @@ def reset_test_suite(reset_path: Path, database_url: str) -> None:
     execute_sql_script(reset_path, database_url)
 
 
-def validate_fixture_users(database_url: str) -> None:
-    try:
-        import psycopg2
-    except ImportError as error:
-        raise RuntimeError(
-            "Le paquet Python 'psycopg2' est requis. "
-            "Installez-le avec : py -m pip install psycopg2-binary"
-        ) from error
+def run_parcours(parcours: int, emulator_id: str, database_url: str) -> None:
+    sql_path = SQL_DIR / f"prepare_parcours_{parcours}_test.sql"
+    post_path = SQL_DIR / f"post_parcours_{parcours}_test.sql"
+    test_path = TEST_DIR / f"parcours_{parcours}.dart"
 
-    required = [
-        "userTest",
-        "adminGlobalExterneTest",
-        "adminGlobalMembreTest",
-        "adminGroupeTest",
-        "adminGlobalTest",
-        "membreTest",
-    ]
-    connection = psycopg2.connect(database_url)
-    try:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                'SELECT pseudo FROM public."Users" WHERE pseudo = ANY(%s)',
-                (required,),
+    for path, description in (
+        (sql_path, "préparation"),
+        (post_path, "restauration"),
+        (test_path, "test Flutter"),
+    ):
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"Script de {description} introuvable : {path}"
             )
-            present = {row[0] for row in cursor.fetchall()}
-    finally:
-        connection.close()
 
-    missing = [pseudo for pseudo in required if pseudo not in present]
-    if missing:
-        raise RuntimeError(
-            "Comptes de test absents de public.\"Users\" : "
-            + ", ".join(missing)
-        )
+    prepared = False
+    try:
+        execute_sql_script(sql_path, database_url)
+        prepared = True
+        execute_flutter_test(test_path, emulator_id, parcours)
+    except Exception as run_error:
+        if prepared:
+            try:
+                execute_sql_script(post_path, database_url)
+            except Exception as restore_error:
+                raise RuntimeError(
+                    f"Le parcours {parcours} a échoué ({run_error}) et sa "
+                    f"restauration a échoué ({restore_error})."
+                ) from run_error
+        raise
+
+    execute_sql_script(post_path, database_url)
+    print(f"\nLe parcours {parcours} a été exécuté avec succès.", flush=True)
 
 
-def main() -> int:
+def run_single_parcours(parcours: int) -> int:
+    if parcours not in range(1, 7):
+        raise ValueError(f"Numéro de parcours invalide : {parcours}.")
+
     parser = argparse.ArgumentParser(
-        description="Prepare Supabase puis lance les parcours Flutter 1 a 6."
+        description=f"Restaure, prépare et lance uniquement le parcours {parcours}."
     )
-    parser.add_argument("-d", "--device", default=os.getenv("EMULATOR_ID", "emulator-5554"))
     parser.add_argument(
-        "--phase3",
-        choices=("refus", "expiration"),
-        default=os.getenv("TEST_PARCOURS3_PHASE", "refus"),
+        "-d",
+        "--device",
+        default=os.getenv("EMULATOR_ID", "emulator-5554"),
     )
     args = parser.parse_args()
 
@@ -211,40 +220,72 @@ def main() -> int:
         return 2
 
     reset_path = SQL_DIR / "reset_test_suite.sql"
+
     try:
-        print("[RESET] Restauration de l'etat de reference avant la suite.")
+        print(f"[RESET] Préparation de l'état de référence avant le parcours {parcours}.")
         reset_test_suite(reset_path, database_url)
-        validate_fixture_users(database_url)
+        run_parcours(parcours, args.device, database_url)
+    except Exception as run_error:
+        print(
+            f"\n[RESET] Échec du parcours {parcours}; tentative de restauration "
+            "de l'état de référence.",
+            file=sys.stderr,
+        )
+        try:
+            reset_test_suite(reset_path, database_url)
+        except Exception as reset_error:
+            print(
+                f"[ERREUR] Échec du parcours ({run_error}) et de la "
+                f"restauration ({reset_error}).",
+                file=sys.stderr,
+            )
+            return 1
+
+        if isinstance(run_error, subprocess.CalledProcessError):
+            print(
+                f"[ERREUR] Le test Flutter a échoué (code {run_error.returncode}).",
+                file=sys.stderr,
+            )
+            return run_error.returncode
+
+        print(f"[ERREUR] {run_error}", file=sys.stderr)
+        return 1
+
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Prepare Supabase puis lance les parcours Flutter 1 a 6."
+    )
+    parser.add_argument("-d", "--device", default=os.getenv("EMULATOR_ID", "emulator-5554"))
+    args = parser.parse_args()
+
+    load_environment()
+    database_url = os.getenv("SUPABASE_DB_URL") or os.getenv("DATABASE_URL")
+    if not database_url:
+        print(
+            "[ERREUR] SUPABASE_DB_URL ou DATABASE_URL n'est pas definie.",
+            file=sys.stderr,
+        )
+        return 2
+
+    reset_path = SQL_DIR / "reset_test_suite.sql"
+    try:
+        print("[RESET] Préparation de l'état de référence avant la suite.", flush=True)
+        reset_test_suite(reset_path, database_url)
 
         for parcours in range(1, 7):
-            print("\n" + "=" * 70)
-            print(f"PARCOURS {parcours} / 6")
-            print("=" * 70)
+            print("\n" + "=" * 70, flush=True)
+            print(f"PARCOURS {parcours} / 6", flush=True)
+            print("=" * 70, flush=True)
 
-            if parcours == 3 and args.phase3 == "expiration":
-                sql_path = SQL_DIR / "prepare_parcours_3_expiration_test.sql"
-            else:
-                sql_path = SQL_DIR / f"prepare_parcours_{parcours}_test.sql"
-            test_path = TEST_DIR / f"parcours_{parcours}.dart"
-
-            if not test_path.exists():
-                raise FileNotFoundError(f"Test introuvable : {test_path}")
-
-            if sql_path.exists():
-                execute_sql_script(sql_path, database_url)
-            else:
-                print(f"[SQL] Aucun script {sql_path.name} trouve.")
-
-            execute_flutter_test(test_path, args.device, parcours, args.phase3)
-
-            if parcours in (3, 4):
-                post_path = SQL_DIR / f"post_parcours_{parcours}_test.sql"
-                if post_path.is_file():
-                    execute_sql_script(post_path, database_url)
+            run_parcours(parcours, args.device, database_url)
 
     except Exception as run_error:
         print(
-            "\n[RESET] Une etape a echoue; restauration de l'etat de reference.",
+            "\n[RESET] Une étape a échoué; tentative de restauration de l'état "
+            "de référence.",
             file=sys.stderr,
         )
         try:
@@ -256,8 +297,6 @@ def main() -> int:
             ) from run_error
         raise
 
-    print("\n[RESET] Restauration de l'etat de reference apres la suite.")
-    reset_test_suite(reset_path, database_url)
     print("\nTous les parcours 1 a 6 ont ete executes avec succes.")
     return 0
 

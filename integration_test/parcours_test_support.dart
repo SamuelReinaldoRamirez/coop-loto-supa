@@ -46,6 +46,11 @@ Future<T> runApi<T>(WidgetTester tester, Future<T> Function() action) async {
   return result;
 }
 
+Future<void> dismissKeyboard(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+}
+
 Future<void> login(
   WidgetTester tester, {
   required String pseudo,
@@ -56,6 +61,7 @@ Future<void> login(
   expect(fields, findsNWidgets(2));
   await tester.enterText(fields.at(0), pseudo);
   await tester.enterText(fields.at(1), password);
+  await dismissKeyboard(tester);
   await tester.tap(find.text('Se connecter'));
   await tester.pump();
   await waitForHome(tester);
@@ -67,6 +73,7 @@ Future<void> logout(WidgetTester tester) async {
   await waitForHome(tester);
   await tester.tap(find.byType(PopupMenuButton<String>));
   await waitFor(tester, find.text('Se déconnecter'), 'option de déconnexion');
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Se déconnecter'));
   await tester.pump();
   await waitFor(tester, find.text('Login'), 'page Login après déconnexion');
@@ -144,24 +151,24 @@ Future<void> openPublicGroup(
   await waitFor(tester, search, 'champ de recherche');
   expect(search, findsOneWidget);
   await tester.enterText(search, groupName);
-  await tester.pump();
-  final result = find.text(groupName, skipOffstage: false);
-  await waitFor(tester, result, 'résultat $groupName');
-  await tester.tap(find.text('Découvrir les groupes'));
-  await tester.pump();
-  final scrollable = find.ancestor(
-    of: result,
+  await dismissKeyboard(tester);
+  final result = find.text('Groupe #$groupId');
+  final scrollables = find.ancestor(
+    of: find.text('Tous les groupes'),
     matching: find.byType(Scrollable),
   );
-  expect(scrollable, findsWidgets);
+  expect(scrollables, findsWidgets);
   await tester.scrollUntilVisible(
     result,
     300,
-    scrollable: scrollable.first,
+    scrollable: scrollables.last,
     maxScrolls: 30,
   );
+  expect(result, findsOneWidget);
+  await tester.ensureVisible(result);
+  await tester.pumpAndSettle();
   await tester.tap(result);
-  await tester.pump();
+  await tester.pumpAndSettle();
   await waitFor(
     tester,
     find.text('Présentation du groupe'),

@@ -1,4 +1,4 @@
--- Restauration Parcours 2 BIS.
+-- Restauration Parcours 2.
 -- À exécuter après le test, y compris si celui-ci a échoué.
 -- Restaure les adhésions de groupTest depuis la sauvegarde de préparation.
 
@@ -6,9 +6,9 @@ BEGIN;
 
 DO $$
 BEGIN
-    IF to_regclass('public."Parcours2Bis_Members_Backup"') IS NULL THEN
+    IF to_regclass('public."Parcours2_Members_Backup"') IS NULL THEN
         RAISE EXCEPTION
-            'Sauvegarde introuvable : exécuter prepare_parcours_2_bis_test.sql '
+            'Sauvegarde introuvable : exécuter prepare_parcours_2_test.sql '
             'avant la restauration.';
     END IF;
 END $$;
@@ -27,7 +27,7 @@ WHERE m."user" = u.id
 
 INSERT INTO public."Members"
 SELECT *
-FROM public."Parcours2Bis_Members_Backup";
+FROM public."Parcours2_Members_Backup";
 
 DO $$
 DECLARE
@@ -53,8 +53,8 @@ BEGIN
     END IF;
 END $$;
 
-DROP TABLE public."Parcours2Bis_Members_Backup";
+DROP TABLE public."Parcours2_Members_Backup";
 
 COMMIT;
 
-SELECT 'Restauration Parcours 2 BIS terminée.' AS status;
+SELECT 'Restauration Parcours 2 terminée.' AS status;

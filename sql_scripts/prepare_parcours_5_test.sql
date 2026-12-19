@@ -1,6 +1,6 @@
--- Préconditions Parcours 5.
--- Ce script est volontairement non destructif : le schéma des grilles et
--- l'historique des crédits ne sont pas présents dans le dépôt.
+-- Snapshot the group grids and member credits before Parcours 5 mutates them.
+
+BEGIN;
 
 DO $$
 DECLARE
@@ -30,34 +30,29 @@ BEGIN
         RAISE EXCEPTION
             'membreTest doit être membre simple accepté de groupTest.';
     END IF;
+
+    IF to_regclass('public."Parcours5_Group_grids_Backup"') IS NOT NULL
+       OR to_regclass('public."Parcours5_Credits_Backup"') IS NOT NULL THEN
+        RAISE EXCEPTION
+            'Une sauvegarde Parcours 5 existe déjà; exécuter '
+            'reset_test_suite.sql avant de recommencer.';
+    END IF;
 END $$;
 
-SELECT u.pseudo, u.credits AS starting_credits
-FROM public."Users" u
+CREATE TABLE public."Parcours5_Group_grids_Backup" AS
+SELECT *
+FROM public."Group_grids"
+WHERE "group" = (
+    SELECT id
+    FROM public."Groups"
+    WHERE name = 'groupTest'
+);
+
+CREATE TABLE public."Parcours5_Credits_Backup" AS
+SELECT u.id, u.credits
+FROM public."Users" AS u
 WHERE u.pseudo = 'membreTest';
 
--- Avant le test, sauvegarder les lignes des grilles de groupTest et le solde
--- initial, en incluant les tables liées de transactions. Les identifiants
--- créés sont imprimés en rouge par le test. Ne supprimer aucune grille à
--- partir d'un nom de table supposé.
-SELECT table_schema, table_name, column_name
-FROM information_schema.columns
-WHERE table_schema = 'public'
-  AND column_name IN (
-      'draw_date',
-      'numbers',
-      'stars',
-      'n1',
-      'n2',
-      'n3',
-      'n4',
-      'n5',
-      'e1',
-      'e2',
-      'author_pseudo',
-      'user',
-      'user_id',
-      'group',
-      'group_id'
-  )
-ORDER BY table_name, ordinal_position;
+COMMIT;
+
+SELECT 'Préparation Parcours 5 terminée.' AS status;

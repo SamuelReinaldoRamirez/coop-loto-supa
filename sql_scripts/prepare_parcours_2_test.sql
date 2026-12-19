@@ -1,4 +1,5 @@
--- Préparation Parcours 2 BIS.
+-- Préparation Parcours 2.
+-- Fichier : prepare_parcours_2_test.sql.
 -- Vérifie les préconditions et sauvegarde les adhésions de groupTest
 -- qui doivent rester inchangées. Ce script ne modifie pas les données métier.
 
@@ -26,13 +27,14 @@ BEGIN
             'adminGroupeTest'
         )
     ) <> 4 THEN
-        RAISE EXCEPTION 'Un ou plusieurs comptes du Parcours 2 BIS sont absents.';
+        RAISE EXCEPTION 'Un ou plusieurs comptes du Parcours 2 sont absents.';
     END IF;
 
-    IF to_regclass('public."Parcours2Bis_Members_Backup"') IS NOT NULL THEN
+    IF to_regclass('public."Parcours2_Members_Backup"') IS NOT NULL
+       OR to_regclass('public."Parcours2Bis_Members_Backup"') IS NOT NULL THEN
         RAISE EXCEPTION
-            'Parcours2Bis_Members_Backup existe déjà; exécuter la restauration '
-            'ou renommer cette sauvegarde avant de recommencer.';
+            'Une sauvegarde Parcours 2 existe déjà; exécuter le reset '
+            'de la suite avant de recommencer.';
     END IF;
 
     IF EXISTS (
@@ -114,7 +116,7 @@ BEGIN
     END IF;
 END $$;
 
-CREATE TABLE public."Parcours2Bis_Members_Backup" AS
+CREATE TABLE public."Parcours2_Members_Backup" AS
 SELECT m.*
 FROM public."Members" m
 JOIN public."Users" u ON u.id = m."user"
@@ -130,5 +132,5 @@ WHERE g.name = 'groupTest'
 COMMIT;
 
 SELECT
-    'Préparation Parcours 2 BIS terminée; exécuter post_parcours_2_bis_test.sql après le test.'
+    'Préparation Parcours 2 terminée; exécuter post_parcours_2_test.sql après le test.'
     AS status;

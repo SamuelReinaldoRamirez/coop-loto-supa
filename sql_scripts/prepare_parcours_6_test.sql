@@ -1,6 +1,8 @@
 -- Préconditions non destructives Parcours 6.
 -- Les tirages ne sont ni supprimés ni modifiés par le test actuel.
 
+BEGIN;
+
 DO $$
 DECLARE
     group_id BIGINT;
@@ -37,11 +39,18 @@ BEGIN
         RAISE EXCEPTION
             'membreTest doit être membre accepté de groupTest.';
     END IF;
+
+    IF to_regclass('public."Parcours6_Draws_Backup"') IS NOT NULL THEN
+        RAISE EXCEPTION
+            'Une sauvegarde Parcours 6 existe déjà; exécuter '
+            'reset_test_suite.sql avant de recommencer.';
+    END IF;
 END $$;
 
--- Important : les parcours qui créent des trous d'historique et collectent
--- à nouveau ne sont pas activés avant réception du DDL des tables de tirages
--- et de leurs dépendances. Sauvegarder l'instantané complet avant toute
--- suppression. Le test émet une alerte rouge et ne supprime pas de tirage.
-SELECT 'Parcours 6 : préconditions vérifiées; aucune donnée de tirage modifiée.'
-    AS status;
+CREATE TABLE public."Parcours6_Draws_Backup" AS
+SELECT *
+FROM public."Draws";
+
+COMMIT;
+
+SELECT 'Préparation Parcours 6 terminée.' AS status;

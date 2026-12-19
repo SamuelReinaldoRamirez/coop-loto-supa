@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
 import 'package:coop_loto_supa/widgets/simulation/simulation_number_grid.dart';
+import 'package:coop_loto_supa/widgets/simulation/simulation_stars_grid.dart';
 import 'parcours_test_support.dart';
 
 const String _member = 'membreTest';
@@ -13,8 +15,9 @@ const String _memberPassword = String.fromEnvironment('TEST_MEMBER_PASSWORD');
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() {
+  setUpAll(() async {
     tzdata.initializeTimeZones();
+    await initializeDateFormatting('fr_FR');
   });
 
   testWidgets('Parcours 5 - création, validation et affichage des grilles', (
@@ -42,7 +45,7 @@ void main() {
     final memberId = toInt(me['id']);
     final creditsBefore = _creditBalance(me);
 
-    final gridsBefore = await fetchNextDrawGrids(tester, groupId);
+    final gridsBefore = await fetchGroupGrids(tester, groupId);
     final existingIds = _gridIds(gridsBefore);
     await openGroupMenu(tester);
     await tester.tap(find.text('Nouvelle grille'));
@@ -56,8 +59,9 @@ void main() {
       find.text('Sélectionne exactement 5 numéros et 2 étoiles.'),
       'validation de grille incomplète',
     );
+    await _dismissSnackBar(tester);
     expect(
-      _gridIds(await fetchNextDrawGrids(tester, groupId)),
+      _gridIds(await fetchGroupGrids(tester, groupId)),
       existingIds,
       reason: 'Une grille incomplète ne doit pas être enregistrée.',
     );
@@ -72,8 +76,9 @@ void main() {
       find.text('Sélectionne exactement 5 numéros et 2 étoiles.'),
       'validation avec étoiles manquantes',
     );
+    await _dismissSnackBar(tester);
     expect(
-      _gridIds(await fetchNextDrawGrids(tester, groupId)),
+      _gridIds(await fetchGroupGrids(tester, groupId)),
       existingIds,
       reason: 'Une grille avec moins de deux étoiles ne doit pas être créée.',
     );
@@ -85,8 +90,9 @@ void main() {
       find.textContaining('Grille ajoutée au groupe pour le'),
       'enregistrement de la grille valide',
     );
+    await _dismissSnackBar(tester);
 
-    final firstSave = await fetchNextDrawGrids(tester, groupId);
+    final firstSave = await fetchGroupGrids(tester, groupId);
     final created = firstSave
         .where((grid) => !existingIds.contains(_gridId(grid)))
         .toList();
@@ -108,7 +114,7 @@ void main() {
 
     final idsBeforeDuplicate = _gridIds(firstSave);
     final duplicateResult = await _tryCreateDuplicate(tester);
-    final afterDuplicate = await fetchNextDrawGrids(tester, groupId);
+    final afterDuplicate = await fetchGroupGrids(tester, groupId);
     final duplicateRows = afterDuplicate
         .where((grid) => _matchesGrid(grid, [1, 2, 3, 4, 5], [1, 2]))
         .toList();
@@ -153,13 +159,18 @@ void main() {
     await tester.tap(find.text('Nouvelle grille'));
     await tester.pump();
     await waitFor(tester, find.text('Simuler une grille'), 'simulation');
+    await waitFor(
+      tester,
+      find.byType(SimulationNumberGrid),
+      'grille de simulation prête',
+    );
     await tester.tap(find.byTooltip('Afficher les analyses'));
     await tester.pump();
     await tester.tap(find.byTooltip('Afficher les carrés'));
     await tester.pump();
     await _checkSliderBounds(tester);
 
-    await tester.tap(find.byIcon(Icons.arrow_left_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await tester.pump();
     await waitFor(
       tester,
@@ -183,27 +194,70 @@ void main() {
 Future<void> _selectNumber(WidgetTester tester, int number) async {
   final finder = find.descendant(
     of: find.byType(SimulationNumberGrid),
-    matching: find.text('$number'),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is Text &&
+          widget.data == '$number' &&
+          widget.style?.fontSize == 15,
+    ),
   );
   await waitFor(tester, finder, 'numéro $number');
-  await tester.ensureVisible(finder.first);
+  await _scrollSimulationTo(tester, finder.first);
   await tester.tap(finder.first);
   await tester.pump();
+  expect(
+    tester
+        .widget<SimulationNumberGrid>(find.byType(SimulationNumberGrid))
+        .selectedNumbers,
+    contains(number),
+  );
 }
 
 Future<void> _selectStar(WidgetTester tester, int star) async {
   final finder = find.text('★$star');
   await waitFor(tester, finder, 'étoile $star');
-  await tester.ensureVisible(finder);
+  await _scrollSimulationTo(tester, finder);
   await tester.tap(finder);
   await tester.pump();
+  expect(
+    tester
+        .widget<SimulationStarsGrid>(find.byType(SimulationStarsGrid))
+        .selectedStars,
+    contains(star),
+  );
 }
 
 Future<void> _tapGenerate(WidgetTester tester) async {
   final button = find.text('Générer cette grille');
-  await tester.ensureVisible(button);
+  await _scrollSimulationTo(tester, button);
   await tester.tap(button);
   await tester.pump();
+}
+
+Future<void> _scrollSimulationTo(WidgetTester tester, Finder target) async {
+  final scrollables = find.ancestor(
+    of: find.byType(SimulationNumberGrid),
+    matching: find.byType(Scrollable),
+  );
+  expect(scrollables, findsOneWidget);
+  await tester.scrollUntilVisible(
+    target,
+    250,
+    scrollable: scrollables.first,
+    maxScrolls: 40,
+  );
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _dismissSnackBar(WidgetTester tester) async {
+  final scaffoldMessenger = find.byType(ScaffoldMessenger);
+  if (scaffoldMessenger.evaluate().isEmpty) return;
+
+  tester
+      .state<ScaffoldMessengerState>(scaffoldMessenger.first)
+      .hideCurrentSnackBar();
+  await tester.pumpAndSettle();
 }
 
 Future<dynamic> _tryCreateDuplicate(WidgetTester tester) async {

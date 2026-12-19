@@ -6,6 +6,8 @@ import 'package:table_calendar/table_calendar.dart';
 
 import 'package:coop_loto_supa/services/api_service.dart';
 import 'package:coop_loto_supa/utils/euromillions_utils.dart';
+import 'package:coop_loto_supa/widgets/euromillions/draw_card.dart';
+import 'package:coop_loto_supa/widgets/simulation/simulation_number_grid.dart';
 import 'parcours_test_support.dart';
 
 const String _globalAdmin = 'adminGlobalTest';
@@ -56,6 +58,7 @@ void main() {
         find.byTooltip('Collecter les tirages'),
         'action de collecte réservée au super-administrateur',
       );
+      await waitFor(tester, find.byType(DrawCard), 'premiers tirages affichés');
 
       final drawCards = find.byType(Card);
       expect(
@@ -107,6 +110,11 @@ void main() {
       await tester.tap(find.text('Euromillions'));
       await tester.pump();
       await waitFor(tester, find.text('Euromillions'), 'Euromillions membre');
+      await waitFor(
+        tester,
+        find.byType(DrawCard),
+        'premiers tirages du membre affichés',
+      );
       expect(find.byTooltip('Collecter les tirages'), findsNothing);
       final memberStats = await runApi(
         tester,
@@ -151,6 +159,11 @@ void main() {
         find.text('Historique du groupe'),
         'historique de groupTest',
       );
+      await waitFor(
+        tester,
+        find.byType(DrawCard),
+        'tirages de l’historique affichés',
+      );
       await scrollToText(tester, formatDrawDate(latestDraw['draw_date']));
 
       final groupDraws = await fetchDraws(tester);
@@ -166,7 +179,12 @@ void main() {
       await tester.tap(find.text('Nouvelle grille'));
       await tester.pump();
       await waitFor(tester, find.text('Simuler une grille'), 'simulation');
-      await tester.tap(find.byIcon(Icons.arrow_right_rounded));
+      await waitFor(
+        tester,
+        find.byType(SimulationNumberGrid),
+        'simulation prête avant la navigation',
+      );
+      await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
       await tester.pump();
       await waitFor(
         tester,
@@ -184,7 +202,12 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.arrow_left_rounded));
+      await waitFor(
+        tester,
+        find.byType(SimulationNumberGrid),
+        'simulation restaurée après les tirages précédents',
+      );
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
       await tester.pump();
       await waitFor(
         tester,
@@ -193,7 +216,7 @@ void main() {
       );
       await waitFor(
         tester,
-        find.text('Simulation'),
+        find.textContaining('Historique :'),
         'calculs du groupe sur l’historique courant',
       );
       expect(await fetchGroupGrids(tester, groupId), isA<List<dynamic>>());

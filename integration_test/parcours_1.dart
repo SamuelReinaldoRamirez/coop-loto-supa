@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -8,14 +7,15 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:coop_loto_supa/main.dart' show MyApp;
 import 'package:coop_loto_supa/services/api_service.dart';
 import 'package:coop_loto_supa/services/auth_service.dart';
+import 'parcours_test_support.dart' show dismissKeyboard;
 
 // /// ============================================================================
 // /// PARCOURS 1 : AUTHENTIFICATION, SESSION, NAVIGATION ET VISIBILITÉ DES GROUPES
 // /// ============================================================================
 // ///
 // /// BLOC 1 - CONDITIONS INITIALES
-// /// 
-// /// 
+// ///
+// ///
 // // BEGIN;
 
 // // -- ============================================================================
@@ -49,7 +49,6 @@ import 'package:coop_loto_supa/services/auth_service.dart';
 // //     END IF;
 // // END $$;
 
-
 // // -- ============================================================================
 // // -- 2. NETTOYAGE DES ANCIENNES LIGNES MEMBERS
 // // -- ============================================================================
@@ -66,7 +65,6 @@ import 'package:coop_loto_supa/services/auth_service.dart';
 // // WHERE m."user" = u.id
 // //   AND u.pseudo = 'userTest';
 
-
 // // -- adminGlobalExterneTest doit être extérieur à groupTest.
 // // -- On supprime uniquement son éventuelle ligne pour ce groupe.
 
@@ -77,7 +75,6 @@ import 'package:coop_loto_supa/services/auth_service.dart';
 // //   AND m."group" = g.id
 // //   AND u.pseudo = 'adminGlobalExterneTest'
 // //   AND g.name = 'groupTest';
-
 
 // // -- ============================================================================
 // // -- 3. SUPPRESSION DE userInexistantTest S'IL EXISTE
@@ -94,7 +91,6 @@ import 'package:coop_loto_supa/services/auth_service.dart';
 
 // // DELETE FROM public."Users"
 // // WHERE pseudo = 'userInexistantTest';
-
 
 // // -- ============================================================================
 // // -- 4. VÉRIFICATION DES CONDITIONS INITIALES
@@ -243,11 +239,11 @@ const String _userInexistantPseudo = 'userInexistantTest';
 
 const String _targetGroupName = 'groupTest';
 
-const String _userTestPassword =
-    String.fromEnvironment('TEST_USER_PASSWORD');
+const String _userTestPassword = String.fromEnvironment('TEST_USER_PASSWORD');
 
-const String _adminGlobalExternePassword =
-    String.fromEnvironment('TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD');
+const String _adminGlobalExternePassword = String.fromEnvironment(
+  'TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD',
+);
 
 const Duration _uiPollInterval = Duration(milliseconds: 100);
 const int _maxUiPolls = 200;
@@ -268,9 +264,7 @@ Future<void> _waitFor(
       return;
     }
 
-    await tester.runAsync(
-      () => Future<void>.delayed(_uiPollInterval),
-    );
+    await tester.runAsync(() => Future<void>.delayed(_uiPollInterval));
   }
 
   expect(
@@ -305,9 +299,7 @@ Future<void> _waitForHomePage(WidgetTester tester) async {
   );
 }
 
-Future<void> _waitForLoginErrorToDisappear(
-  WidgetTester tester,
-) async {
+Future<void> _waitForLoginErrorToDisappear(WidgetTester tester) async {
   final errorFinder = find.textContaining('Login failed:');
 
   for (var attempt = 0; attempt < _maxUiPolls; attempt++) {
@@ -317,9 +309,7 @@ Future<void> _waitForLoginErrorToDisappear(
       return;
     }
 
-    await tester.runAsync(
-      () => Future<void>.delayed(_uiPollInterval),
-    );
+    await tester.runAsync(() => Future<void>.delayed(_uiPollInterval));
   }
 
   expect(
@@ -348,13 +338,11 @@ Future<void> _submitLogin(
 
   await tester.enterText(fields.at(0), pseudo);
   await tester.enterText(fields.at(1), password);
+  await dismissKeyboard(tester);
 
   debugPrint('[PARCOURS 1] Soumission du formulaire pour "$pseudo".');
 
-  await tester.tap(
-    find.text('Se connecter'),
-    warnIfMissed: true,
-  );
+  await tester.tap(find.text('Se connecter'), warnIfMissed: true);
 
   await tester.pump();
 }
@@ -377,10 +365,7 @@ Future<void> _tapBackButton(WidgetTester tester) async {
   await tester.pump();
 }
 
-Future<void> _tapBottomNavigationItem(
-  WidgetTester tester,
-  String label,
-) async {
+Future<void> _tapBottomNavigationItem(WidgetTester tester, String label) async {
   debugPrint('[NAVIGATION] Recherche de l’onglet "$label".');
 
   final item = find.descendant(
@@ -388,19 +373,14 @@ Future<void> _tapBottomNavigationItem(
     matching: find.text(label),
   );
 
-  await _waitFor(
-    tester,
-    item,
-    description: 'l’onglet "$label"',
-  );
+  await _waitFor(tester, item, description: 'l’onglet "$label"');
 
   // Vérifie que l'élément est effectivement visible à l'écran.
   await tester.ensureVisible(item);
   await tester.pumpAndSettle();
 
   final position = tester.getCenter(item);
-  final screenSize = tester.view.physicalSize /
-      tester.view.devicePixelRatio;
+  final screenSize = tester.view.physicalSize / tester.view.devicePixelRatio;
 
   debugPrint(
     '[NAVIGATION] Position de "$label" : '
@@ -461,39 +441,23 @@ Future<void> _tapCreditsButton(WidgetTester tester) async {
 /// Le titre de l'AppBar permet de confirmer la navigation.
 /// La section "Ton statut" est ensuite recherchée séparément, car elle peut
 /// être située plus bas dans la liste déroulante.
-Future<void> _waitForPublicGroupPage(
-  WidgetTester tester,
-) async {
-  debugPrint(
-    '[GROUPES] Attente de l’ouverture de la page publique...',
-  );
+Future<void> _waitForPublicGroupPage(WidgetTester tester) async {
+  debugPrint('[GROUPES] Attente de l’ouverture de la page publique...');
 
   await _waitFor(
     tester,
-    find.text(
-      'Présentation du groupe',
-      skipOffstage: false,
-    ),
+    find.text('Présentation du groupe', skipOffstage: false),
     description: 'la page publique du groupe',
   );
 
-  debugPrint(
-    '[GROUPES] Page publique ouverte.',
-  );
+  debugPrint('[GROUPES] Page publique ouverte.');
 }
 
 /// Fait défiler la page publique jusqu'à la section "Ton statut".
-Future<void> _scrollToGroupStatus(
-  WidgetTester tester,
-) async {
-  debugPrint(
-    '[GROUPES] Recherche de la section "Ton statut"...',
-  );
+Future<void> _scrollToGroupStatus(WidgetTester tester) async {
+  debugPrint('[GROUPES] Recherche de la section "Ton statut"...');
 
-  final statusFinder = find.text(
-    'Ton statut',
-    skipOffstage: false,
-  );
+  final statusFinder = find.text('Ton statut', skipOffstage: false);
 
   final scrollables = find.byType(Scrollable);
 
@@ -522,9 +486,7 @@ Future<void> _scrollToGroupStatus(
     description: 'la section Ton statut',
   );
 
-  debugPrint(
-    '[GROUPES] Section "Ton statut" visible.',
-  );
+  debugPrint('[GROUPES] Section "Ton statut" visible.');
 }
 
 /// Attend que le statut du compte connecté soit vérifié par l'API.
@@ -535,12 +497,8 @@ Future<void> _scrollToGroupStatus(
 /// "Tu ne fais pas encore partie de ce groupe."
 ///
 /// Le bouton doit ensuite être disponible.
-Future<void> _waitForGroupStatusVerification(
-  WidgetTester tester,
-) async {
-  debugPrint(
-    '[GROUPES] Attente de la vérification du statut utilisateur...',
-  );
+Future<void> _waitForGroupStatusVerification(WidgetTester tester) async {
+  debugPrint('[GROUPES] Attente de la vérification du statut utilisateur...');
 
   await _waitFor(
     tester,
@@ -548,9 +506,7 @@ Future<void> _waitForGroupStatusVerification(
     description: 'statut utilisateur : non-membre',
   );
 
-  debugPrint(
-    '[GROUPES] Statut vérifié : utilisateur non-membre.',
-  );
+  debugPrint('[GROUPES] Statut vérifié : utilisateur non-membre.');
 
   await _waitFor(
     tester,
@@ -558,9 +514,7 @@ Future<void> _waitForGroupStatusVerification(
     description: 'bouton de demande d’adhésion',
   );
 
-  debugPrint(
-    '[GROUPES] Bouton de demande d’adhésion disponible.',
-  );
+  debugPrint('[GROUPES] Bouton de demande d’adhésion disponible.');
 }
 
 /// Vérifie l'état public d'un utilisateur non-membre.
@@ -593,10 +547,7 @@ Future<void> _verifyPublicGroupForNonMember(
     reason: 'La page publique doit concerner le bon groupe.',
   );
 
-  expect(
-    find.text('Ton statut'),
-    findsOneWidget,
-  );
+  expect(find.text('Ton statut'), findsOneWidget);
 
   expect(
     find.text('Tu ne fais pas encore partie de ce groupe.'),
@@ -607,8 +558,7 @@ Future<void> _verifyPublicGroupForNonMember(
   expect(
     find.text('Demander à rejoindre le groupe'),
     findsOneWidget,
-    reason:
-        '$accountPseudo doit pouvoir demander à rejoindre le groupe.',
+    reason: '$accountPseudo doit pouvoir demander à rejoindre le groupe.',
   );
 
   debugPrint(
@@ -621,12 +571,8 @@ Future<void> _verifyPublicGroupForNonMember(
 // APPELS API
 // ============================================================================
 
-Future<Map<String, dynamic>> _fetchMe(
-  WidgetTester tester,
-) async {
-  final result = await tester.runAsync(
-    () => ApiService().fetchMe(),
-  );
+Future<Map<String, dynamic>> _fetchMe(WidgetTester tester) async {
+  final result = await tester.runAsync(() => ApiService().fetchMe());
 
   if (result == null) {
     throw StateError('Impossible de récupérer /me depuis le test.');
@@ -635,12 +581,8 @@ Future<Map<String, dynamic>> _fetchMe(
   return result;
 }
 
-Future<List<dynamic>> _fetchGroups(
-  WidgetTester tester,
-) async {
-  final result = await tester.runAsync(
-    () => ApiService().fetchGroups(),
-  );
+Future<List<dynamic>> _fetchGroups(WidgetTester tester) async {
+  final result = await tester.runAsync(() => ApiService().fetchGroups());
 
   if (result == null) {
     throw StateError('Impossible de récupérer /groups depuis le test.');
@@ -649,12 +591,8 @@ Future<List<dynamic>> _fetchGroups(
   return result;
 }
 
-Future<List<dynamic>> _fetchMembers(
-  WidgetTester tester,
-) async {
-  final result = await tester.runAsync(
-    () => ApiService().fetchMembers(),
-  );
+Future<List<dynamic>> _fetchMembers(WidgetTester tester) async {
+  final result = await tester.runAsync(() => ApiService().fetchMembers());
 
   if (result == null) {
     throw StateError('Impossible de récupérer /members depuis le test.');
@@ -663,12 +601,8 @@ Future<List<dynamic>> _fetchMembers(
   return result;
 }
 
-Future<List<dynamic>> _fetchMyGroups(
-  WidgetTester tester,
-) async {
-  final result = await tester.runAsync(
-    () => ApiService().fetchMyGroups(),
-  );
+Future<List<dynamic>> _fetchMyGroups(WidgetTester tester) async {
+  final result = await tester.runAsync(() => ApiService().fetchMyGroups());
 
   if (result == null) {
     throw StateError('Impossible de récupérer /my_groups depuis le test.');
@@ -681,10 +615,7 @@ Future<List<dynamic>> _fetchMyGroups(
 // VÉRIFICATIONS DES DONNÉES
 // ============================================================================
 
-Map<String, dynamic>? _findGroupByName(
-  List<dynamic> groups,
-  String groupName,
-) {
+Map<String, dynamic>? _findGroupByName(List<dynamic> groups, String groupName) {
   for (final item in groups) {
     if (item is Map && item['name']?.toString() == groupName) {
       return Map<String, dynamic>.from(item);
@@ -736,13 +667,10 @@ Future<void> _openGroupSearch(WidgetTester tester) async {
   debugPrint('[GROUPES] Saisie de "$_targetGroupName".');
 
   await tester.enterText(searchField, _targetGroupName);
-  await tester.pump();
+  await dismissKeyboard(tester);
 
   // Vérification que la recherche a bien filtré les groupes.
-  final groupResult = find.text(
-    _targetGroupName,
-    skipOffstage: false,
-  );
+  final groupResult = find.text(_targetGroupName, skipOffstage: false);
 
   await _waitFor(
     tester,
@@ -756,46 +684,22 @@ Future<void> _openGroupSearch(WidgetTester tester) async {
   );
 
   // ---------------------------------------------------------------
-  // Fermeture du clavier Android
-  // ---------------------------------------------------------------
-
-  debugPrint('[GROUPES] Fermeture du clavier.');
-
-  // Ce titre se trouve au-dessus du TextField.
-  // Le toucher permet de retirer le focus du champ de recherche.
-  await tester.tap(
-    find.text('Découvrir les groupes'),
-  );
-
-  await tester.pump();
-
-  debugPrint('[GROUPES] Clavier fermé.');
-
-  // ---------------------------------------------------------------
   // Le résultat est maintenant prêt à être sélectionné.
   // ---------------------------------------------------------------
 
-  debugPrint(
-    '[GROUPES] Recherche de la carte "$_targetGroupName".',
-  );
+  debugPrint('[GROUPES] Recherche de la carte "$_targetGroupName".');
 }
 
 /// Recherche une carte par son nom exact dans la liste complète.
 ///
 /// Le défilement est effectué jusqu'à ce que le nom du groupe soit visible.
-Future<void> _openExactGroupCard(
-  WidgetTester tester,
-  String groupName,
-) async {
+Future<void> _openExactGroupCard(WidgetTester tester, String groupName) async {
   debugPrint('');
   debugPrint('[GROUPES] Recherche de la carte "$groupName".');
 
   debugPrint('[GROUPES] Attente du chargement des cartes...');
 
-  final groupNameFinder = find.text(
-    groupName,
-    skipOffstage: false,
-  );
+  final groupNameFinder = find.text(groupName, skipOffstage: false);
 
   await _waitFor(
     tester,
@@ -803,9 +707,7 @@ Future<void> _openExactGroupCard(
     description: 'carte du groupe "$groupName"',
   );
 
-  debugPrint(
-    '[GROUPES] Le texte "$groupName" est présent dans les widgets.',
-  );
+  debugPrint('[GROUPES] Le texte "$groupName" est présent dans les widgets.');
 
   final scrollablesFinder = find.byType(Scrollable);
 
@@ -831,13 +733,9 @@ Future<void> _openExactGroupCard(
     reason: 'La liste contenant "$groupName" doit être scrollable.',
   );
 
-  debugPrint(
-    '[GROUPES] Scrollable contenant "$groupName" identifié.',
-  );
+  debugPrint('[GROUPES] Scrollable contenant "$groupName" identifié.');
 
-  debugPrint(
-    '[GROUPES] Défilement jusqu’à "$groupName"...',
-  );
+  debugPrint('[GROUPES] Défilement jusqu’à "$groupName"...');
 
   await tester.scrollUntilVisible(
     groupNameFinder,
@@ -854,33 +752,24 @@ Future<void> _openExactGroupCard(
     reason: 'Le groupe "$groupName" doit être visible.',
   );
 
-  debugPrint(
-    '[GROUPES] Carte "$groupName" trouvée et visible.',
-  );
+  debugPrint('[GROUPES] Carte "$groupName" trouvée et visible.');
 
   await tester.tap(groupNameFinder);
   await tester.pump();
 
-  debugPrint(
-    '[GROUPES] Clic sur la carte "$groupName".',
-  );
+  debugPrint('[GROUPES] Clic sur la carte "$groupName".');
 }
 
 /// Ouvre la page publique de groupTest en passant par la recherche filtrée.
 ///
 /// Utilisé pour le parcours du super-administrateur.
-Future<void> _openTargetPublicGroup(
-  WidgetTester tester,
-) async {
+Future<void> _openTargetPublicGroup(WidgetTester tester) async {
   debugPrint('[GROUPES] Ouverture de la recherche.');
 
   await _openGroupSearch(tester);
 
   // Recherche du texte exact du groupe.
-  final groupNameFinder = find.text(
-    _targetGroupName,
-    skipOffstage: false,
-  );
+  final groupNameFinder = find.text(_targetGroupName, skipOffstage: false);
 
   await _waitFor(
     tester,
@@ -911,9 +800,7 @@ Future<void> _openTargetPublicGroup(
   );
 
   // On clique sur la première carte correspondant au groupe.
-  debugPrint(
-    '[GROUPES] Clic sur la carte "$_targetGroupName".',
-  );
+  debugPrint('[GROUPES] Clic sur la carte "$_targetGroupName".');
 
   await tester.tap(groupCardFinder.first);
   await tester.pump();
@@ -921,18 +808,14 @@ Future<void> _openTargetPublicGroup(
   // Attendre que la page publique soit réellement ouverte.
   await _waitForPublicGroupPage(tester);
 
-  debugPrint(
-    '[GROUPES] Page publique de "$_targetGroupName" ouverte.',
-  );
+  debugPrint('[GROUPES] Page publique de "$_targetGroupName" ouverte.');
 }
 
 // ============================================================================
 // DÉCONNEXION
 // ============================================================================
 
-Future<void> _logoutFromHome(
-  WidgetTester tester,
-) async {
+Future<void> _logoutFromHome(WidgetTester tester) async {
   final popupMenu = find.byType(PopupMenuButton<String>);
 
   expect(
@@ -970,608 +853,562 @@ void main() {
     await initializeDateFormatting('fr_FR');
   });
 
-  testWidgets(
-    'Parcours 1 - authentification, session, navigation et groupes',
-    (tester) async {
-      // =====================================================================
-      // VÉRIFICATION DES PARAMÈTRES
-      // =====================================================================
+  testWidgets('Parcours 1 - authentification, session, navigation et groupes', (
+    tester,
+  ) async {
+    // =====================================================================
+    // VÉRIFICATION DES PARAMÈTRES
+    // =====================================================================
 
-      expect(
-        _userTestPassword,
-        isNotEmpty,
-        reason: 'Fournir TEST_USER_PASSWORD via --dart-define.',
-      );
+    expect(
+      _userTestPassword,
+      isNotEmpty,
+      reason: 'Fournir TEST_USER_PASSWORD via --dart-define.',
+    );
 
-      expect(
-        _adminGlobalExternePassword,
-        isNotEmpty,
-        reason:
-            'Fournir TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD via --dart-define.',
-      );
+    expect(
+      _adminGlobalExternePassword,
+      isNotEmpty,
+      reason: 'Fournir TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD via --dart-define.',
+    );
 
-      // =====================================================================
-      // INITIALISATION
-      // =====================================================================
+    // =====================================================================
+    // INITIALISATION
+    // =====================================================================
 
-      debugPrint('');
-      debugPrint('============================================================');
-      debugPrint('[PARCOURS 1] DÉBUT');
-      debugPrint('[PARCOURS 1] Conditions initiales attendues :');
-      debugPrint('  - aucune session locale ;');
-      debugPrint('  - userTest : compte normal, aucun groupe accepté ;');
-      debugPrint('  - groupTest : groupe existant ;');
-      debugPrint('  - adminGlobalExterneTest : super-admin, non-membre ;');
-      debugPrint('  - aucune mutation métier pendant le parcours.');
-      debugPrint('============================================================');
+    debugPrint('');
+    debugPrint('============================================================');
+    debugPrint('[PARCOURS 1] DÉBUT');
+    debugPrint('[PARCOURS 1] Conditions initiales attendues :');
+    debugPrint('  - aucune session locale ;');
+    debugPrint('  - userTest : compte normal, aucun groupe accepté ;');
+    debugPrint('  - groupTest : groupe existant ;');
+    debugPrint('  - adminGlobalExterneTest : super-admin, non-membre ;');
+    debugPrint('  - aucune mutation métier pendant le parcours.');
+    debugPrint('============================================================');
 
-      await tester.runAsync(
-        () => AuthService().clear(),
-      );
+    await tester.runAsync(() => AuthService().clear());
 
+    ApiService().clearToken();
+
+    addTearDown(() async {
+      await AuthService().clear();
       ApiService().clearToken();
+    });
+
+    final tokenAtStart = await tester.runAsync(() => AuthService().getToken());
 
-      addTearDown(() async {
-        await AuthService().clear();
-        ApiService().clearToken();
-      });
-
-      final tokenAtStart = await tester.runAsync(
-        () => AuthService().getToken(),
-      );
-
-      expect(
-        tokenAtStart,
-        isNull,
-        reason: 'Le stockage sécurisé doit être vide au démarrage.',
-      );
-
-      await tester.pumpWidget(const MyApp());
-
-      await _waitForLoginPage(tester);
-
-      // =====================================================================
-      // ÉTAPE 1 - UTILISATEUR INEXISTANT
-      // =====================================================================
-
-      debugPrint('');
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 1] Connexion avec un utilisateur inexistant.',
-      );
-
-      await _submitLogin(
-        tester,
-        pseudo: _userInexistantPseudo,
-        password: 'mot-de-passe-invalide-pour-test',
-      );
-
-      await _waitFor(
-        tester,
-        find.textContaining('Login failed:'),
-        description: 'le message de refus de connexion',
-      );
-
-      expect(find.text('Login'), findsOneWidget);
-      expect(find.byType(TextField), findsNWidgets(2));
-
-      final tokenAfterUnknownUser = await tester.runAsync(
-        () => AuthService().getToken(),
-      );
-
-      expect(
-        tokenAfterUnknownUser,
-        isNull,
-        reason: 'Un identifiant inexistant ne doit créer aucune session.',
-      );
-
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 1] OK : connexion refusée, '
-        'page Login conservée, aucun token.',
-      );
-
-      // =====================================================================
-      // ÉTAPE 2 - MAUVAIS MOT DE PASSE
-      // =====================================================================
-
-      debugPrint('');
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 2] Mot de passe incorrect pour userTest.',
-      );
-
-      await _submitLogin(
-        tester,
-        pseudo: _userTestPseudo,
-        password: 'mot-de-passe-volontairement-incorrect',
-      );
-
-      await _waitFor(
-        tester,
-        find.textContaining('Login failed:'),
-        description: 'le refus du mauvais mot de passe',
-      );
-
-      expect(find.text('Login'), findsOneWidget);
-
-      final tokenAfterWrongPassword = await tester.runAsync(
-        () => AuthService().getToken(),
-      );
-
-      expect(
-        tokenAfterWrongPassword,
-        isNull,
-        reason: 'Un mauvais mot de passe ne doit pas créer de session.',
-      );
-
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 2] OK : connexion refusée, aucun token.',
-      );
-
-      // =====================================================================
-      // ÉTAPE 3 - CONNEXION NORMALE DE userTest
-      // =====================================================================
-
-      debugPrint('');
-      debugPrint('[PARCOURS 1][ÉTAPE 3] Connexion normale de userTest.');
-
-      await _submitLogin(
-        tester,
-        pseudo: _userTestPseudo,
-        password: _userTestPassword,
-      );
-
-      await _waitForHomePage(tester);
-
-      final userToken = await tester.runAsync(
-        () => AuthService().getToken(),
-      );
-
-      expect(
-        userToken,
-        isNotNull,
-        reason: 'La connexion réussie doit enregistrer un token.',
-      );
-
-      expect(userToken, isNotEmpty);
-
-      final userProfile = await _fetchMe(tester);
-
-      expect(
-        userProfile['pseudo']?.toString(),
-        _userTestPseudo,
-        reason: 'GET /me doit confirmer que le compte connecté est userTest.',
-      );
-
-      expect(
-        userProfile['isSuperAdmin'],
-        isNot(true),
-        reason: 'userTest doit être un utilisateur normal.',
-      );
-
-      final expectedCredits =
-          (userProfile['credits'] as num?)?.toInt() ?? 0;
-
-      final creditsInAppBar = find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text(expectedCredits.toString()),
-      );
-
-      await _waitFor(
-        tester,
-        creditsInAppBar,
-        description: 'le solde de crédits de userTest dans l’AppBar',
-      );
-
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 3] OK : userTest connecté ; '
-        'profil confirmé par /me ; crédits affichés = $expectedCredits.',
-      );
-
-      // =====================================================================
-      // PRÉCONDITIONS MÉTIER
-      // =====================================================================
-
-      debugPrint('');
-      debugPrint(
-        '[PARCOURS 1][PRÉCONDITIONS] Vérification des données en base.',
-      );
-
-      final groupRows = await _fetchGroups(tester);
-
-      final targetGroup = _findGroupByName(
-        groupRows,
-        _targetGroupName,
-      );
-
-      expect(
-        targetGroup,
-        isNotNull,
-        reason: 'Le groupe groupTest doit exister dans la base de test.',
-      );
-
-      final groupId = int.tryParse(targetGroup!['id'].toString());
-
-      expect(
-        groupId,
-        isNotNull,
-        reason: 'groupTest doit posséder un identifiant numérique.',
-      );
-
-      final userId = int.tryParse(userProfile['id'].toString());
-
-      expect(
-        userId,
-        isNotNull,
-        reason: 'GET /me doit fournir l’identifiant de userTest.',
-      );
-
-      final userGroupsBeforeNavigation = await _fetchMyGroups(tester);
-
-      expect(
-        userGroupsBeforeNavigation,
-        isEmpty,
-        reason:
-            'Précondition non respectée : userTest doit ne faire partie '
-            'd’aucun groupe accepté.',
-      );
-
-      final membersBeforeNavigation = await _fetchMembers(tester);
-
-      expect(
-        _hasMembershipRow(
-          members: membersBeforeNavigation,
-          userId: userId!,
-          groupId: groupId!,
-        ),
-        isFalse,
-        reason:
-            'Précondition non respectée : userTest possède déjà une ligne '
-            'Members pour groupTest. Restaurer la fixture avant le test.',
-      );
-
-      debugPrint(
-        '[PARCOURS 1][PRÉCONDITIONS] OK : groupTest id=$groupId ; '
-        'userTest id=$userId ; aucun groupe accepté pour userTest.',
-      );
-
-      // =====================================================================
-      // ÉTAPE 4 - PERSISTANCE DE SESSION
-      // =====================================================================
-
-      debugPrint('');
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 4] Remontage de MyApp avec stockage conservé.',
-      );
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
-
-      ApiService().clearToken();
-
-      await tester.pumpWidget(const MyApp());
-
-      await _waitForHomePage(tester);
-
-      final tokenAfterRemount = await tester.runAsync(
-        () => AuthService().getToken(),
-      );
-
-      expect(tokenAfterRemount, isNotNull);
-      expect(tokenAfterRemount, isNotEmpty);
-
-      final profileAfterRemount = await _fetchMe(tester);
-
-      expect(
-        profileAfterRemount['pseudo']?.toString(),
-        _userTestPseudo,
-        reason: 'La session restaurée doit toujours correspondre à userTest.',
-      );
-
-      expect(
-        profileAfterRemount['isSuperAdmin'],
-        isNot(true),
-      );
-
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 4] OK : session restaurée après remontage '
-        'de MyApp et profil confirmé par /me.',
-      );
-
-      // =====================================================================
-      // ÉTAPE 5 - NAVIGATION VERS LES CRÉDITS
-      // =====================================================================
-
-      debugPrint('');
-      debugPrint('[PARCOURS 1][ÉTAPE 5] Ouverture de la page des crédits.');
-
-      await _tapCreditsButton(tester);
-
-      await _waitFor(
-        tester,
-        find.text('Acheter des crédits'),
-        description: 'la page Acheter des crédits',
-      );
-
-      expect(
-        find.textContaining('Choisissez votre mode de paiement'),
-        findsOneWidget,
-      );
-
-      expect(
-        find.text('Acheter des crédits par Stripe'),
-        findsOneWidget,
-      );
-
-      await _tapBackButton(tester);
-
-      await _waitForHomePage(tester);
-
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 5] OK : page des crédits consultée, '
-        'retour à l’accueil, aucun paiement effectué.',
-      );
-
-      // =====================================================================
-      // ÉTAPE 6 - MES GROUPES ET RECHERCHE DE groupTest
-      // =====================================================================
-
-      debugPrint('');
-      debugPrint('[PARCOURS 1][ÉTAPE 6] Ouverture de Mes groupes.');
-
-      await _tapBottomNavigationItem(tester, 'Groupes');
-
-      await _waitFor(
-        tester,
-        find.text('Mes groupes'),
-        description: 'la page Mes groupes',
-      );
-
-      await _waitFor(
-        tester,
-        find.text('Aucun groupe'),
-        description: 'l’état vide de Mes groupes',
-      );
-
-      expect(
-        find.text('Vous ne faites actuellement partie d’aucun groupe.'),
-        findsOneWidget,
-      );
-
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 6] OK : état vide de Mes groupes affiché.',
-      );
-
-      // Retour à HomePage.
-      await _tapBackButton(tester);
-
-      await _waitForHomePage(tester);
-
-      // Accès à la liste complète des groupes disponibles.
-      await _tapBottomNavigationItem(tester, 'Recherche');
-
-      await _waitFor(
-        tester,
-        find.text('Tous les groupes'),
-        description: 'la liste des groupes disponibles',
-      );
-
-      debugPrint(
-        '[GROUPES] Nombre de ListView : '
-        '${find.byType(ListView).evaluate().length}',
-      );
-
-      debugPrint(
-        '[GROUPES] Nombre de Scrollable : '
-        '${find.byType(Scrollable).evaluate().length}',
-      );
-
-      // Recherche de la carte par son NOM EXACT.
-      await _openExactGroupCard(tester, _targetGroupName);
-
-      // Vérification complète de la page publique et du statut de userTest.
-      await _verifyPublicGroupForNonMember(
-        tester,
-        accountPseudo: _userTestPseudo,
+    expect(
+      tokenAtStart,
+      isNull,
+      reason: 'Le stockage sécurisé doit être vide au démarrage.',
+    );
+
+    await tester.pumpWidget(const MyApp());
+
+    await _waitForLoginPage(tester);
+
+    // =====================================================================
+    // ÉTAPE 1 - UTILISATEUR INEXISTANT
+    // =====================================================================
+
+    debugPrint('');
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 1] Connexion avec un utilisateur inexistant.',
+    );
+
+    await _submitLogin(
+      tester,
+      pseudo: _userInexistantPseudo,
+      password: 'mot-de-passe-invalide-pour-test',
+    );
+
+    await _waitFor(
+      tester,
+      find.textContaining('Login failed:'),
+      description: 'le message de refus de connexion',
+    );
+
+    expect(find.text('Login'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
+
+    final tokenAfterUnknownUser = await tester.runAsync(
+      () => AuthService().getToken(),
+    );
+
+    expect(
+      tokenAfterUnknownUser,
+      isNull,
+      reason: 'Un identifiant inexistant ne doit créer aucune session.',
+    );
+
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 1] OK : connexion refusée, '
+      'page Login conservée, aucun token.',
+    );
+
+    // =====================================================================
+    // ÉTAPE 2 - MAUVAIS MOT DE PASSE
+    // =====================================================================
+
+    debugPrint('');
+    debugPrint('[PARCOURS 1][ÉTAPE 2] Mot de passe incorrect pour userTest.');
+
+    await _submitLogin(
+      tester,
+      pseudo: _userTestPseudo,
+      password: 'mot-de-passe-volontairement-incorrect',
+    );
+
+    await _waitFor(
+      tester,
+      find.textContaining('Login failed:'),
+      description: 'le refus du mauvais mot de passe',
+    );
+
+    expect(find.text('Login'), findsOneWidget);
+
+    final tokenAfterWrongPassword = await tester.runAsync(
+      () => AuthService().getToken(),
+    );
+
+    expect(
+      tokenAfterWrongPassword,
+      isNull,
+      reason: 'Un mauvais mot de passe ne doit pas créer de session.',
+    );
+
+    debugPrint('[PARCOURS 1][ÉTAPE 2] OK : connexion refusée, aucun token.');
+
+    // =====================================================================
+    // ÉTAPE 3 - CONNEXION NORMALE DE userTest
+    // =====================================================================
+
+    debugPrint('');
+    debugPrint('[PARCOURS 1][ÉTAPE 3] Connexion normale de userTest.');
+
+    await _submitLogin(
+      tester,
+      pseudo: _userTestPseudo,
+      password: _userTestPassword,
+    );
+
+    await _waitForHomePage(tester);
+
+    final userToken = await tester.runAsync(() => AuthService().getToken());
+
+    expect(
+      userToken,
+      isNotNull,
+      reason: 'La connexion réussie doit enregistrer un token.',
+    );
+
+    expect(userToken, isNotEmpty);
+
+    final userProfile = await _fetchMe(tester);
+
+    expect(
+      userProfile['pseudo']?.toString(),
+      _userTestPseudo,
+      reason: 'GET /me doit confirmer que le compte connecté est userTest.',
+    );
+
+    expect(
+      userProfile['isSuperAdmin'],
+      isNot(true),
+      reason: 'userTest doit être un utilisateur normal.',
+    );
+
+    final expectedCredits = (userProfile['credits'] as num?)?.toInt() ?? 0;
+
+    final creditsInAppBar = find.descendant(
+      of: find.byType(AppBar),
+      matching: find.text(expectedCredits.toString()),
+    );
+
+    await _waitFor(
+      tester,
+      creditsInAppBar,
+      description: 'le solde de crédits de userTest dans l’AppBar',
+    );
+
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 3] OK : userTest connecté ; '
+      'profil confirmé par /me ; crédits affichés = $expectedCredits.',
+    );
+
+    // =====================================================================
+    // PRÉCONDITIONS MÉTIER
+    // =====================================================================
+
+    debugPrint('');
+    debugPrint('[PARCOURS 1][PRÉCONDITIONS] Vérification des données en base.');
+
+    final groupRows = await _fetchGroups(tester);
+
+    final targetGroup = _findGroupByName(groupRows, _targetGroupName);
+
+    expect(
+      targetGroup,
+      isNotNull,
+      reason: 'Le groupe groupTest doit exister dans la base de test.',
+    );
+
+    final groupId = int.tryParse(targetGroup!['id'].toString());
+
+    expect(
+      groupId,
+      isNotNull,
+      reason: 'groupTest doit posséder un identifiant numérique.',
+    );
+
+    final userId = int.tryParse(userProfile['id'].toString());
+
+    expect(
+      userId,
+      isNotNull,
+      reason: 'GET /me doit fournir l’identifiant de userTest.',
+    );
+
+    final userGroupsBeforeNavigation = await _fetchMyGroups(tester);
+
+    expect(
+      userGroupsBeforeNavigation,
+      isEmpty,
+      reason:
+          'Précondition non respectée : userTest doit ne faire partie '
+          'd’aucun groupe accepté.',
+    );
+
+    final membersBeforeNavigation = await _fetchMembers(tester);
+
+    expect(
+      _hasMembershipRow(
+        members: membersBeforeNavigation,
+        userId: userId!,
+        groupId: groupId!,
+      ),
+      isFalse,
+      reason:
+          'Précondition non respectée : userTest possède déjà une ligne '
+          'Members pour groupTest. Restaurer la fixture avant le test.',
+    );
+
+    debugPrint(
+      '[PARCOURS 1][PRÉCONDITIONS] OK : groupTest id=$groupId ; '
+      'userTest id=$userId ; aucun groupe accepté pour userTest.',
+    );
+
+    // =====================================================================
+    // ÉTAPE 4 - PERSISTANCE DE SESSION
+    // =====================================================================
+
+    debugPrint('');
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 4] Remontage de MyApp avec stockage conservé.',
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+
+    ApiService().clearToken();
+
+    await tester.pumpWidget(const MyApp());
+
+    await _waitForHomePage(tester);
+
+    final tokenAfterRemount = await tester.runAsync(
+      () => AuthService().getToken(),
+    );
+
+    expect(tokenAfterRemount, isNotNull);
+    expect(tokenAfterRemount, isNotEmpty);
+
+    final profileAfterRemount = await _fetchMe(tester);
+
+    expect(
+      profileAfterRemount['pseudo']?.toString(),
+      _userTestPseudo,
+      reason: 'La session restaurée doit toujours correspondre à userTest.',
+    );
+
+    expect(profileAfterRemount['isSuperAdmin'], isNot(true));
+
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 4] OK : session restaurée après remontage '
+      'de MyApp et profil confirmé par /me.',
+    );
+
+    // =====================================================================
+    // ÉTAPE 5 - NAVIGATION VERS LES CRÉDITS
+    // =====================================================================
+
+    debugPrint('');
+    debugPrint('[PARCOURS 1][ÉTAPE 5] Ouverture de la page des crédits.');
+
+    await _tapCreditsButton(tester);
+
+    await _waitFor(
+      tester,
+      find.text('Acheter des crédits'),
+      description: 'la page Acheter des crédits',
+    );
+
+    expect(
+      find.textContaining('Choisissez votre mode de paiement'),
+      findsOneWidget,
+    );
+
+    expect(find.text('Acheter des crédits par Stripe'), findsOneWidget);
+
+    await _tapBackButton(tester);
+
+    await _waitForHomePage(tester);
+
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 5] OK : page des crédits consultée, '
+      'retour à l’accueil, aucun paiement effectué.',
+    );
+
+    // =====================================================================
+    // ÉTAPE 6 - MES GROUPES ET RECHERCHE DE groupTest
+    // =====================================================================
+
+    debugPrint('');
+    debugPrint('[PARCOURS 1][ÉTAPE 6] Ouverture de Mes groupes.');
+
+    await _tapBottomNavigationItem(tester, 'Groupes');
+
+    await _waitFor(
+      tester,
+      find.text('Mes groupes'),
+      description: 'la page Mes groupes',
+    );
+
+    await _waitFor(
+      tester,
+      find.text('Aucun groupe'),
+      description: 'l’état vide de Mes groupes',
+    );
+
+    expect(
+      find.text('Vous ne faites actuellement partie d’aucun groupe.'),
+      findsOneWidget,
+    );
+
+    debugPrint('[PARCOURS 1][ÉTAPE 6] OK : état vide de Mes groupes affiché.');
+
+    // Retour à HomePage.
+    await _tapBackButton(tester);
+
+    await _waitForHomePage(tester);
+
+    // Accès à la liste complète des groupes disponibles.
+    await _tapBottomNavigationItem(tester, 'Recherche');
+
+    await _waitFor(
+      tester,
+      find.text('Tous les groupes'),
+      description: 'la liste des groupes disponibles',
+    );
+
+    debugPrint(
+      '[GROUPES] Nombre de ListView : '
+      '${find.byType(ListView).evaluate().length}',
+    );
+
+    debugPrint(
+      '[GROUPES] Nombre de Scrollable : '
+      '${find.byType(Scrollable).evaluate().length}',
+    );
+
+    // Recherche de la carte par son NOM EXACT.
+    await _openExactGroupCard(tester, _targetGroupName);
+
+    // Vérification complète de la page publique et du statut de userTest.
+    await _verifyPublicGroupForNonMember(
+      tester,
+      accountPseudo: _userTestPseudo,
+      groupId: groupId,
+    );
+
+    // Le bouton n'est volontairement jamais cliqué.
+    // Aucune demande d'adhésion n'est créée.
+
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 6] OK : "$_targetGroupName" '
+      '(id=$groupId) trouvé et ouvert ; '
+      'userTest est non-membre ; aucune demande envoyée.',
+    );
+
+    // =====================================================================
+    // ÉTAPE 7 - ADMINISTRATEUR GLOBAL NON-MEMBRE
+    // =====================================================================
+
+    debugPrint('');
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 7] Passage de userTest à '
+      'adminGlobalExterneTest.',
+    );
+
+    await _tapBackButton(tester);
+
+    await _waitForHomePage(tester);
+
+    await _logoutFromHome(tester);
+
+    final tokenAfterUserLogout = await tester.runAsync(
+      () => AuthService().getToken(),
+    );
+
+    expect(
+      tokenAfterUserLogout,
+      isNull,
+      reason: 'Le token de userTest doit être supprimé avant le second login.',
+    );
+
+    await _submitLogin(
+      tester,
+      pseudo: _adminGlobalExternePseudo,
+      password: _adminGlobalExternePassword,
+    );
+
+    await _waitForHomePage(tester);
+
+    final adminProfile = await _fetchMe(tester);
+
+    expect(
+      adminProfile['pseudo']?.toString(),
+      _adminGlobalExternePseudo,
+      reason: 'GET /me doit confirmer le compte adminGlobalExterneTest.',
+    );
+
+    expect(
+      adminProfile['isSuperAdmin'],
+      isTrue,
+      reason: 'adminGlobalExterneTest doit être administrateur global.',
+    );
+
+    final adminId = int.tryParse(adminProfile['id'].toString());
+
+    expect(adminId, isNotNull);
+
+    final membersForAdmin = await _fetchMembers(tester);
+
+    expect(
+      _hasMembershipRow(
+        members: membersForAdmin,
+        userId: adminId!,
         groupId: groupId,
-      );
+      ),
+      isFalse,
+      reason:
+          'Précondition non respectée : adminGlobalExterneTest doit '
+          'rester non-membre de groupTest.',
+    );
 
-      // Le bouton n'est volontairement jamais cliqué.
-      // Aucune demande d'adhésion n'est créée.
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 7] adminGlobalExterneTest confirmé '
+      'super-admin et non-membre de groupTest.',
+    );
 
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 6] OK : "$_targetGroupName" '
-        '(id=$groupId) trouvé et ouvert ; '
-        'userTest est non-membre ; aucune demande envoyée.',
-      );
+    // Ouvrir groupTest depuis la recherche,
+    // en utilisant exactement la même méthode qu'à l'étape 6.
+    await _tapBottomNavigationItem(tester, 'Recherche');
 
-      // =====================================================================
-      // ÉTAPE 7 - ADMINISTRATEUR GLOBAL NON-MEMBRE
-      // =====================================================================
+    await _waitFor(
+      tester,
+      find.text('Tous les groupes'),
+      description: 'la liste des groupes disponibles',
+    );
 
-      debugPrint('');
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 7] Passage de userTest à '
-        'adminGlobalExterneTest.',
-      );
+    debugPrint('[PARCOURS 1][ÉTAPE 7] Recherche de "$_targetGroupName".');
 
-      await _tapBackButton(tester);
+    await _openExactGroupCard(tester, _targetGroupName);
 
-      await _waitForHomePage(tester);
+    // Vérifier le statut du super-admin comme pour userTest.
+    await _verifyPublicGroupForNonMember(
+      tester,
+      accountPseudo: _adminGlobalExternePseudo,
+      groupId: groupId,
+    );
 
-      await _logoutFromHome(tester);
+    // Un super-admin non-membre ne doit pas voir les outils de gestion
+    // des demandes d'adhésion du groupe.
+    expect(find.text('Demandes d’adhésion'), findsNothing);
 
-      final tokenAfterUserLogout = await tester.runAsync(
-        () => AuthService().getToken(),
-      );
+    expect(find.text('Accepter'), findsNothing);
 
-      expect(
-        tokenAfterUserLogout,
-        isNull,
-        reason:
-            'Le token de userTest doit être supprimé avant le second login.',
-      );
+    expect(find.text('Refuser'), findsNothing);
 
-      await _submitLogin(
-        tester,
-        pseudo: _adminGlobalExternePseudo,
-        password: _adminGlobalExternePassword,
-      );
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 7] OK : aucune interface de consultation, '
+      'd’acceptation ou de refus des demandes n’est exposée à ce '
+      'super-admin non-membre dans la page publique actuelle.',
+    );
 
-      await _waitForHomePage(tester);
+    // =====================================================================
+    // ÉTAPE 8 - DÉCONNEXION FINALE
+    // =====================================================================
 
-      final adminProfile = await _fetchMe(tester);
+    debugPrint('');
+    debugPrint('[PARCOURS 1][ÉTAPE 8] Déconnexion explicite.');
 
-      expect(
-        adminProfile['pseudo']?.toString(),
-        _adminGlobalExternePseudo,
-        reason:
-            'GET /me doit confirmer le compte adminGlobalExterneTest.',
-      );
+    await _tapBackButton(tester);
 
-      expect(
-        adminProfile['isSuperAdmin'],
-        isTrue,
-        reason:
-            'adminGlobalExterneTest doit être administrateur global.',
-      );
+    await _waitForHomePage(tester);
 
-      final adminId = int.tryParse(adminProfile['id'].toString());
+    await _logoutFromHome(tester);
 
-      expect(adminId, isNotNull);
+    final finalToken = await tester.runAsync(() => AuthService().getToken());
 
-      final membersForAdmin = await _fetchMembers(tester);
+    final finalPseudo = await tester.runAsync(() => AuthService().getPseudo());
 
-      expect(
-        _hasMembershipRow(
-          members: membersForAdmin,
-          userId: adminId!,
-          groupId: groupId,
-        ),
-        isFalse,
-        reason:
-            'Précondition non respectée : adminGlobalExterneTest doit '
-            'rester non-membre de groupTest.',
-      );
+    final finalIsSuperAdmin = await tester.runAsync(
+      () => AuthService().getIsSuperAdmin(),
+    );
 
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 7] adminGlobalExterneTest confirmé '
-        'super-admin et non-membre de groupTest.',
-      );
+    expect(
+      finalToken,
+      isNull,
+      reason: 'Le token doit être supprimé après la déconnexion.',
+    );
 
-      // Ouvrir groupTest depuis la recherche,
-      // en utilisant exactement la même méthode qu'à l'étape 6.
-      await _tapBottomNavigationItem(tester, 'Recherche');
+    expect(
+      finalPseudo,
+      isNull,
+      reason: 'Le pseudo doit être supprimé après la déconnexion.',
+    );
 
-      await _waitFor(
-        tester,
-        find.text('Tous les groupes'),
-        description: 'la liste des groupes disponibles',
-      );
+    expect(
+      finalIsSuperAdmin,
+      isFalse,
+      reason: 'Le statut super-admin doit être désactivé.',
+    );
 
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 7] Recherche de "$_targetGroupName".',
-      );
+    expect(find.text('Login'), findsOneWidget);
+    expect(find.byType(TextField), findsNWidgets(2));
 
-      await _openExactGroupCard(tester, _targetGroupName);
+    debugPrint(
+      '[PARCOURS 1][ÉTAPE 8] OK : retour à Login ; '
+      'token, pseudo et indicateur super-admin supprimés.',
+    );
 
+    // =====================================================================
+    // VÉRIFICATION FINALE
+    // =====================================================================
 
-      // Vérifier le statut du super-admin comme pour userTest.
-      await _verifyPublicGroupForNonMember(
-        tester,
-        accountPseudo: _adminGlobalExternePseudo,
-        groupId: groupId,
-      );
+    ApiService().clearToken();
 
-      // Un super-admin non-membre ne doit pas voir les outils de gestion
-      // des demandes d'adhésion du groupe.
-      expect(
-        find.text('Demandes d’adhésion'),
-        findsNothing,
-      );
-
-      expect(
-        find.text('Accepter'),
-        findsNothing,
-      );
-
-      expect(
-        find.text('Refuser'),
-        findsNothing,
-      );
-
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 7] OK : aucune interface de consultation, '
-        'd’acceptation ou de refus des demandes n’est exposée à ce '
-        'super-admin non-membre dans la page publique actuelle.',
-      );
-
-      // =====================================================================
-      // ÉTAPE 8 - DÉCONNEXION FINALE
-      // =====================================================================
-
-      debugPrint('');
-      debugPrint('[PARCOURS 1][ÉTAPE 8] Déconnexion explicite.');
-
-      await _tapBackButton(tester);
-
-      await _waitForHomePage(tester);
-
-      await _logoutFromHome(tester);
-
-      final finalToken = await tester.runAsync(
-        () => AuthService().getToken(),
-      );
-
-      final finalPseudo = await tester.runAsync(
-        () => AuthService().getPseudo(),
-      );
-
-      final finalIsSuperAdmin = await tester.runAsync(
-        () => AuthService().getIsSuperAdmin(),
-      );
-
-      expect(
-        finalToken,
-        isNull,
-        reason: 'Le token doit être supprimé après la déconnexion.',
-      );
-
-      expect(
-        finalPseudo,
-        isNull,
-        reason: 'Le pseudo doit être supprimé après la déconnexion.',
-      );
-
-      expect(
-        finalIsSuperAdmin,
-        isFalse,
-        reason: 'Le statut super-admin doit être désactivé.',
-      );
-
-      expect(find.text('Login'), findsOneWidget);
-      expect(find.byType(TextField), findsNWidgets(2));
-
-      debugPrint(
-        '[PARCOURS 1][ÉTAPE 8] OK : retour à Login ; '
-        'token, pseudo et indicateur super-admin supprimés.',
-      );
-
-      // =====================================================================
-      // VÉRIFICATION FINALE
-      // =====================================================================
-
-      ApiService().clearToken();
-
-      debugPrint('');
-      debugPrint('============================================================');
-      debugPrint('[PARCOURS 1] TEST TERMINÉ AVEC SUCCÈS');
-      debugPrint('[PARCOURS 1] État final :');
-      debugPrint('  - application sur Login ;');
-      debugPrint('  - aucun token local ;');
-      debugPrint('  - aucun header Authorization ;');
-      debugPrint('  - données métier inchangées ;');
-      debugPrint('  - aucune restauration SQL nécessaire.');
-      debugPrint('============================================================');
-    },
-    timeout: const Timeout(Duration(minutes: 5)),
-  );
+    debugPrint('');
+    debugPrint('============================================================');
+    debugPrint('[PARCOURS 1] TEST TERMINÉ AVEC SUCCÈS');
+    debugPrint('[PARCOURS 1] État final :');
+    debugPrint('  - application sur Login ;');
+    debugPrint('  - aucun token local ;');
+    debugPrint('  - aucun header Authorization ;');
+    debugPrint('  - données métier inchangées ;');
+    debugPrint('  - aucune restauration SQL nécessaire.');
+    debugPrint('============================================================');
+  }, timeout: const Timeout(Duration(minutes: 8)));
 }

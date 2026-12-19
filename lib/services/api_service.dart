@@ -22,9 +22,7 @@ class ApiService {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           try {
-            print(
-              '[Api] REQUEST: ${options.method} ${options.uri}',
-            );
+            print('[Api] REQUEST: ${options.method} ${options.uri}');
 
             if (options.data != null) {
               print('[Api] REQUEST DATA: ${options.data}');
@@ -46,8 +44,6 @@ class ApiService {
               '${response.requestOptions.method} '
               '${response.requestOptions.uri}',
             );
-
-            print('[Api] RESPONSE DATA: ${response.data}');
           } catch (_) {}
 
           handler.next(response);
@@ -60,7 +56,8 @@ class ApiService {
               print(
                 '[Api] ERROR RESPONSE: '
                 '${e.response?.statusCode} '
-                '${e.response?.data}',
+                '${e.requestOptions.method} '
+                '${e.requestOptions.uri}',
               );
             }
           } catch (_) {}
@@ -84,8 +81,7 @@ class ApiService {
     // true : Railway
     // false : backend local
 
-    const baseUrl =
-        'https://backendcooploto-production.up.railway.app';
+    const baseUrl = 'https://backendcooploto-production.up.railway.app';
 
     if (railwayOrLocal) {
       print('[Api] Using Railway base URL: $baseUrl');
@@ -101,9 +97,7 @@ class ApiService {
       return 'http://10.0.2.2:8000';
     }
 
-    print(
-      '[Api] Using default base URL: http://127.0.0.1:8000',
-    );
+    print('[Api] Using default base URL: http://127.0.0.1:8000');
 
     return 'http://127.0.0.1:8000';
   }
@@ -112,10 +106,7 @@ class ApiService {
   // Helpers de conversion des réponses
   // ---------------------------------------------------------------------------
 
-  Map<String, dynamic> _asMap(
-    dynamic data, {
-    required String endpoint,
-  }) {
+  Map<String, dynamic> _asMap(dynamic data, {required String endpoint}) {
     if (data is Map) {
       return Map<String, dynamic>.from(data);
     }
@@ -126,10 +117,7 @@ class ApiService {
     );
   }
 
-  List<dynamic> _asList(
-    dynamic data, {
-    required String endpoint,
-  }) {
+  List<dynamic> _asList(dynamic data, {required String endpoint}) {
     if (data is List) {
       return List<dynamic>.from(data);
     }
@@ -151,10 +139,7 @@ class ApiService {
 
     print('[Api] fetchMe status=${response.statusCode}');
 
-    return _asMap(
-      response.data,
-      endpoint: '/me',
-    );
+    return _asMap(response.data, endpoint: '/me');
   }
 
   // ---------------------------------------------------------------------------
@@ -168,10 +153,7 @@ class ApiService {
 
     print('[Api] fetchGroups status=${response.statusCode}');
 
-    return _asList(
-      response.data,
-      endpoint: '/groups',
-    );
+    return _asList(response.data, endpoint: '/groups');
   }
 
   Future<List<dynamic>> fetchMembers() async {
@@ -181,35 +163,23 @@ class ApiService {
 
     print('[Api] fetchMembers status=${response.statusCode}');
 
-    return _asList(
-      response.data,
-      endpoint: '/members',
-    );
+    return _asList(response.data, endpoint: '/members');
   }
 
   /// Demande à rejoindre un groupe.
   ///
   /// Endpoint : POST /groups/{groupId}/join-requests
-  Future<Map<String, dynamic>> requestToJoinGroup(
-    int groupId,
-  ) async {
+  Future<Map<String, dynamic>> requestToJoinGroup(int groupId) async {
     print(
       '[Api] requestToJoinGroup '
       '-> POST /groups/$groupId/join-requests',
     );
 
-    final response = await _dio.post(
-      '/groups/$groupId/join-requests',
-    );
+    final response = await _dio.post('/groups/$groupId/join-requests');
 
-    print(
-      '[Api] requestToJoinGroup status=${response.statusCode}',
-    );
+    print('[Api] requestToJoinGroup status=${response.statusCode}');
 
-    return _asMap(
-      response.data,
-      endpoint: '/groups/$groupId/join-requests',
-    );
+    return _asMap(response.data, endpoint: '/groups/$groupId/join-requests');
   }
 
   Future<Map<String, dynamic>> acceptJoinRequest({
@@ -248,29 +218,20 @@ class ApiService {
     }
   }
 
-
   /// Demande à devenir administrateur d'un groupe.
   ///
   /// POST /groups/{groupId}/admin-requests
-  Future<Map<String, dynamic>> requestGroupAdmin(
-    int groupId,
-  ) async {
-    const fallback =
-        'Impossible d’envoyer la demande d’administration.';
+  Future<Map<String, dynamic>> requestGroupAdmin(int groupId) async {
+    const fallback = 'Impossible d’envoyer la demande d’administration.';
 
     final endpoint = '/groups/$groupId/admin-requests';
 
     try {
       final response = await _dio.post(endpoint);
 
-      return _asMap(
-        response.data,
-        endpoint: endpoint,
-      );
+      return _asMap(response.data, endpoint: endpoint);
     } on DioException catch (e) {
-      throw Exception(
-        _extractErrorMessage(e, fallback: fallback),
-      );
+      throw Exception(_extractErrorMessage(e, fallback: fallback));
     }
   }
 
@@ -285,16 +246,12 @@ class ApiService {
     try {
       final response = await _dio.post(endpoint);
 
-      return _asMap(
-        response.data,
-        endpoint: endpoint,
-      );
+      return _asMap(response.data, endpoint: endpoint);
     } on DioException catch (e) {
       throw Exception(
         _extractErrorMessage(
           e,
-          fallback:
-              'Impossible d’accepter cette demande d’administration.',
+          fallback: 'Impossible d’accepter cette demande d’administration.',
         ),
       );
     }
@@ -311,16 +268,12 @@ class ApiService {
     try {
       final response = await _dio.post(endpoint);
 
-      return _asMap(
-        response.data,
-        endpoint: endpoint,
-      );
+      return _asMap(response.data, endpoint: endpoint);
     } on DioException catch (e) {
       throw Exception(
         _extractErrorMessage(
           e,
-          fallback:
-              'Impossible de refuser cette demande d’administration.',
+          fallback: 'Impossible de refuser cette demande d’administration.',
         ),
       );
     }
@@ -333,16 +286,12 @@ class ApiService {
     required int groupId,
     required int memberId,
   }) async {
-    final endpoint =
-        '/groups/$groupId/members/$memberId/promote-admin';
+    final endpoint = '/groups/$groupId/members/$memberId/promote-admin';
 
     try {
       final response = await _dio.post(endpoint);
 
-      return _asMap(
-        response.data,
-        endpoint: endpoint,
-      );
+      return _asMap(response.data, endpoint: endpoint);
     } on DioException catch (e) {
       throw Exception(
         _extractErrorMessage(
@@ -353,55 +302,42 @@ class ApiService {
     }
   }
 
-
   /// Quitte un groupe.
   ///
   /// Endpoint : DELETE /groups/{groupId}/leave
   Future<void> leaveGroup(int groupId) async {
-    print(
-      '[Api] leaveGroup -> DELETE /groups/$groupId/leave',
-    );
+    print('[Api] leaveGroup -> DELETE /groups/$groupId/leave');
 
     try {
-      final response = await _dio.delete(
-        '/groups/$groupId/leave',
-      );
+      final response = await _dio.delete('/groups/$groupId/leave');
 
       print('[Api] leaveGroup status=${response.statusCode}');
-      print('[Api] leaveGroup response=${response.data}');
 
       final data = response.data;
 
       if (data is Map && data['success'] == false) {
         throw Exception(
-          data['message']?.toString() ??
-              'Impossible de quitter le groupe.',
+          data['message']?.toString() ?? 'Impossible de quitter le groupe.',
         );
       }
     } on DioException catch (e) {
-      throw Exception(_extractErrorMessage(
-        e,
-        fallback: 'Impossible de quitter le groupe.',
-      ));
+      throw Exception(
+        _extractErrorMessage(e, fallback: 'Impossible de quitter le groupe.'),
+      );
     }
   }
-
 
   /// Cette méthode ne filtre volontairement aucun statut :
   /// les composants Flutter peuvent ainsi distinguer les membres
   /// acceptés des demandes en attente.
-  Future<List<dynamic>> fetchGroupMembers(
-    int groupId,
-  ) async {
+  Future<List<dynamic>> fetchGroupMembers(int groupId) async {
     final endpoint = '/groups/$groupId/members';
 
     print('[Api] fetchGroupMembers -> GET $endpoint');
 
     final response = await _dio.get(endpoint);
 
-    print(
-      '[Api] fetchGroupMembers status=${response.statusCode}',
-    );
+    print('[Api] fetchGroupMembers status=${response.statusCode}');
 
     final data = response.data;
 
@@ -419,9 +355,7 @@ class ApiService {
 
       final result = List<dynamic>.from(members);
 
-      print(
-        '[Api] fetchGroupMembers count=${result.length}',
-      );
+      print('[Api] fetchGroupMembers count=${result.length}');
 
       for (final member in result) {
         if (member is Map) {
@@ -462,10 +396,7 @@ class ApiService {
 
     print('[Api] fetchMyGroups status=${response.statusCode}');
 
-    final data = _asMap(
-      response.data,
-      endpoint: '/my_groups',
-    );
+    final data = _asMap(response.data, endpoint: '/my_groups');
 
     final groups = data['groups'];
 
@@ -495,32 +426,20 @@ class ApiService {
     print('[Api] TOKEN CLEARED');
   }
 
-  Future<Map<String, dynamic>> login(
-    String pseudo,
-    String password,
-  ) async {
+  Future<Map<String, dynamic>> login(String pseudo, String password) async {
     final response = await _dio.post(
       '/login',
-      data: {
-        'pseudo': pseudo,
-        'password': password,
-      },
+      data: {'pseudo': pseudo, 'password': password},
     );
 
-    return _asMap(
-      response.data,
-      endpoint: '/login',
-    );
+    return _asMap(response.data, endpoint: '/login');
   }
 
   // ---------------------------------------------------------------------------
   // Gestion des erreurs HTTP
   // ---------------------------------------------------------------------------
 
-  String _extractErrorMessage(
-    DioException e, {
-    required String fallback,
-  }) {
+  String _extractErrorMessage(DioException e, {required String fallback}) {
     final responseData = e.response?.data;
 
     if (responseData is Map) {
@@ -552,10 +471,7 @@ class ApiService {
   Future<List<dynamic>> fetchEuromillionsDraws() async {
     final response = await _dio.get('/euromillions/draws');
 
-    return _asList(
-      response.data,
-      endpoint: '/euromillions/draws',
-    );
+    return _asList(response.data, endpoint: '/euromillions/draws');
   }
 
   /// Supprime un tirage EuroMillions.
@@ -568,33 +484,23 @@ class ApiService {
     );
 
     try {
-      final response = await _dio.delete(
-        '/euromillions/draws/$drawId',
-      );
+      final response = await _dio.delete('/euromillions/draws/$drawId');
 
       print(
         '[Api] deleteEuromillionsDraw '
         'status=${response.statusCode}',
       );
 
-      print(
-        '[Api] deleteEuromillionsDraw '
-        'response=${response.data}',
-      );
-
       final data = response.data;
 
       if (data is Map && data['success'] == false) {
         throw Exception(
-          data['message']?.toString() ??
-              'La suppression du tirage a échoué.',
+          data['message']?.toString() ?? 'La suppression du tirage a échoué.',
         );
       }
     } on DioException catch (e) {
       if (e.response?.statusCode == 403) {
-        throw Exception(
-          'Accès réservé aux super-administrateurs.',
-        );
+        throw Exception('Accès réservé aux super-administrateurs.');
       }
 
       if (e.response?.statusCode == 404) {
@@ -602,22 +508,16 @@ class ApiService {
       }
 
       if (e.response?.statusCode == 409) {
-        throw Exception(
-          'Des données liées empêchent la suppression.',
-        );
+        throw Exception('Des données liées empêchent la suppression.');
       }
 
-      throw Exception(_extractErrorMessage(
-        e,
-        fallback: 'La suppression du tirage a échoué.',
-      ));
+      throw Exception(
+        _extractErrorMessage(e, fallback: 'La suppression du tirage a échoué.'),
+      );
     }
   }
 
-  Future<Map<String, dynamic>> fetchDrawStats(
-    int drawId,
-    int nbDraws,
-  ) async {
+  Future<Map<String, dynamic>> fetchDrawStats(int drawId, int nbDraws) async {
     final response = await _dio.get(
       '/euromillions/draws/$drawId/stats$nbDraws',
     );
@@ -633,9 +533,7 @@ class ApiService {
   // ---------------------------------------------------------------------------
 
   Future<String> collectEuromillions() async {
-    final response = await _dio.post(
-      '/collect/euromillions/latest',
-    );
+    final response = await _dio.post('/collect/euromillions/latest');
 
     final data = _asMap(
       response.data,
@@ -660,9 +558,7 @@ class ApiService {
   }
 
   Future<List<DateTime>> fetchCollectedEuromillionsDates() async {
-    final response = await _dio.get(
-      '/collect/euromillions/dates',
-    );
+    final response = await _dio.get('/collect/euromillions/dates');
 
     final dates = _asList(
       response.data,
@@ -704,28 +600,16 @@ class ApiService {
   // EuroMillions : statistiques
   // ---------------------------------------------------------------------------
 
-  Future<Map<String, dynamic>>
-      fetchCurrentEuromillionsStats() async {
-    final response = await _dio.get(
-      '/euromillions/stats/current',
-    );
+  Future<Map<String, dynamic>> fetchCurrentEuromillionsStats() async {
+    final response = await _dio.get('/euromillions/stats/current');
 
-    return _asMap(
-      response.data,
-      endpoint: '/euromillions/stats/current',
-    );
+    return _asMap(response.data, endpoint: '/euromillions/stats/current');
   }
 
-  Future<Map<String, dynamic>>
-      fetchAllEuromillionsStats() async {
-    final response = await _dio.get(
-      '/euromillions/stats',
-    );
+  Future<Map<String, dynamic>> fetchAllEuromillionsStats() async {
+    final response = await _dio.get('/euromillions/stats');
 
-    return _asMap(
-      response.data,
-      endpoint: '/euromillions/stats',
-    );
+    return _asMap(response.data, endpoint: '/euromillions/stats');
   }
 
   // ---------------------------------------------------------------------------
@@ -738,9 +622,7 @@ class ApiService {
     required List<int> stars,
     required DateTime drawDate,
   }) async {
-    print(
-      '[Api] createGroupGrid -> POST /groups/$groupId/grids',
-    );
+    print('[Api] createGroupGrid -> POST /groups/$groupId/grids');
 
     final response = await _dio.post(
       '/groups/$groupId/grids',
@@ -752,31 +634,20 @@ class ApiService {
     );
 
     print('[Api] createGroupGrid status=${response.statusCode}');
-    print('[Api] createGroupGrid response=${response.data}');
 
-    return _asMap(
-      response.data,
-      endpoint: '/groups/$groupId/grids',
-    );
+    return _asMap(response.data, endpoint: '/groups/$groupId/grids');
   }
 
-  Future<List<dynamic>> fetchGroupGridsNextDraw(
-    int groupId,
-  ) async {
+  Future<List<dynamic>> fetchGroupGridsNextDraw(int groupId) async {
     final endpoint = '/groups/$groupId/grids/next-draw';
 
     print('[Api] fetchGroupGridsNextDraw -> GET $endpoint');
 
     final response = await _dio.get(endpoint);
 
-    print(
-      '[Api] fetchGroupGridsNextDraw status=${response.statusCode}',
-    );
+    print('[Api] fetchGroupGridsNextDraw status=${response.statusCode}');
 
-    final data = _asMap(
-      response.data,
-      endpoint: endpoint,
-    );
+    final data = _asMap(response.data, endpoint: endpoint);
 
     final grids = data['grids'];
 
@@ -801,10 +672,7 @@ class ApiService {
 
     print('[Api] fetchGroupGrids status=${response.statusCode}');
 
-    final data = _asMap(
-      response.data,
-      endpoint: endpoint,
-    );
+    final data = _asMap(response.data, endpoint: endpoint);
 
     final grids = data['grids'];
 

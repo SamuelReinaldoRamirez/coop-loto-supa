@@ -17,6 +17,14 @@ WHERE m."user" = u.id
   AND u.pseudo = 'userTest'
   AND g.name = 'groupTest';
 
+DELETE FROM public."Members" AS m
+USING public."Users" AS u
+WHERE m."user" = u.id
+  AND u.pseudo = 'userTestCooldownExpired';
+
+DELETE FROM public."Users"
+WHERE pseudo = 'userTestCooldownExpired';
+
 INSERT INTO public."Members"
 SELECT *
 FROM public."Parcours3_Members_Backup";

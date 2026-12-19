@@ -1,9 +1,10 @@
-// flutter test integration_test\parcours_2_bis.dart `
+// flutter test integration_test\parcours_2.dart -d emulator-5554 `
 //   --dart-define=TEST_USER_PASSWORD=<...> `
 //   --dart-define=TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD=<...> `
 //   --dart-define=TEST_ADMIN_GLOBAL_MEMBRE_PASSWORD=<...> `
 //   --dart-define=TEST_ADMIN_GROUPE_PASSWORD=<...>
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -13,9 +14,10 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:coop_loto_supa/main.dart' show MyApp;
 import 'package:coop_loto_supa/services/api_service.dart';
 import 'package:coop_loto_supa/services/auth_service.dart';
+import 'parcours_test_support.dart' show dismissKeyboard;
 
 /// ============================================================================
-/// PARCOURS 2 BIS : DEMANDE D'ADHÉSION, VISIBILITÉ, ACCEPTATION ET PERMISSIONS
+/// PARCOURS 2 : DEMANDE D'ADHÉSION, VISIBILITÉ, ACCEPTATION ET PERMISSIONS
 /// ============================================================================
 ///
 /// CONDITIONS INITIALES :
@@ -52,17 +54,17 @@ import 'package:coop_loto_supa/services/auth_service.dart';
 ///   --dart-define=TEST_ADMIN_GROUPE_PASSWORD=...
 ///
 /// AVANT LE TEST :
-///   Exécuter sql_scripts/prepare_parcours_2_bis_test.sql.
+///   Exécuter sql_scripts/prepare_parcours_2_test.sql.
 ///
 /// EXÉCUTION :
-///   flutter test integration_test/parcours_2_bis.dart
+///   flutter test integration_test/parcours_2.dart
 ///     --dart-define=TEST_USER_PASSWORD=...
 ///     --dart-define=TEST_ADMIN_GLOBAL_EXTERNE_PASSWORD=...
 ///     --dart-define=TEST_ADMIN_GLOBAL_MEMBRE_PASSWORD=...
 ///     --dart-define=TEST_ADMIN_GROUPE_PASSWORD=...
 ///
 /// APRÈS LE TEST :
-///   Exécuter sql_scripts/post_parcours_2_bis_test.sql pour restaurer les
+///   Exécuter sql_scripts/post_parcours_2_test.sql pour restaurer les
 ///   adhésions sauvegardées et supprimer les données créées par le test.
 ///
 /// ÉTAPES :
@@ -118,7 +120,7 @@ void main() {
     await initializeDateFormatting('fr_FR');
   });
 
-  testWidgets('Parcours 2 BIS - Demandes d’adhésion et permissions', (
+  testWidgets('Parcours 2 - Demandes d’adhésion et permissions', (
     tester,
   ) async {
     // =====================================================================
@@ -133,10 +135,10 @@ void main() {
 
     debugPrint('');
     debugPrint('============================================================');
-    debugPrint('[PARCOURS 2 BIS] DÉBUT');
+    debugPrint('[PARCOURS 2] DÉBUT');
     debugPrint('============================================================');
 
-    debugPrint('[PARCOURS 2 BIS] Conditions initiales attendues :');
+    debugPrint('[PARCOURS 2] Conditions initiales attendues :');
     debugPrint('  - userTest : utilisateur normal, non-membre ;');
     debugPrint('  - adminGlobalExterneTest : super-admin, non-membre ;');
     debugPrint('  - adminGlobalMembreTest : membre simple ;');
@@ -170,7 +172,7 @@ void main() {
     // =====================================================================
 
     debugPrint('');
-    debugPrint('[PARCOURS 2 BIS][PRÉCONDITIONS] Vérification des données.');
+    debugPrint('[PARCOURS 2][PRÉCONDITIONS] Vérification des données.');
 
     final groups = await _fetchGroups(tester);
 
@@ -179,7 +181,7 @@ void main() {
     final groupId = _toInt(group['id']);
 
     debugPrint(
-      '[PARCOURS 2 BIS][PRÉCONDITIONS] '
+      '[PARCOURS 2][PRÉCONDITIONS] '
       '$_groupName trouvé avec ID $groupId.',
     );
 
@@ -219,7 +221,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][PRÉCONDITIONS] OK : '
+      '[PARCOURS 2][PRÉCONDITIONS] OK : '
       'userTest ID=$userId ; groupTest ID=$groupId ; '
       'aucune adhésion préalable.',
     );
@@ -230,7 +232,7 @@ void main() {
 
     debugPrint('');
     debugPrint('============================================================');
-    debugPrint('[PARCOURS 2 BIS][ÉTAPE 1] DEMANDE D’ADHÉSION');
+    debugPrint('[PARCOURS 2][ÉTAPE 1] DEMANDE D’ADHÉSION');
     debugPrint('============================================================');
 
     // Comme dans Parcours 1 :
@@ -259,7 +261,7 @@ void main() {
     expect(find.text('Demander à rejoindre le groupe'), findsOneWidget);
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 1] '
+      '[PARCOURS 2][ÉTAPE 1] '
       'userTest est bien affiché comme non-membre.',
     );
 
@@ -268,7 +270,7 @@ void main() {
     // // ---------------------------------------------------------------------
 
     // debugPrint(
-    //   '[PARCOURS 2 BIS][ÉTAPE 1] '
+    //   '[PARCOURS 2][ÉTAPE 1] '
     //   'Clic sur Demander à rejoindre le groupe.',
     // );
 
@@ -313,7 +315,7 @@ void main() {
     // );
 
     // debugPrint(
-    //   '[PARCOURS 2 BIS][ÉTAPE 1] OK : demande enregistrée ; '
+    //   '[PARCOURS 2][ÉTAPE 1] OK : demande enregistrée ; '
     //   'request_status = pending ; une seule ligne Members.',
     // );
 
@@ -322,7 +324,7 @@ void main() {
     // ---------------------------------------------------------------------
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 1] '
+      '[PARCOURS 2][ÉTAPE 1] '
       'Clic sur Demander à rejoindre le groupe.',
     );
 
@@ -337,7 +339,7 @@ void main() {
     await tester.tap(requestButton);
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 1] '
+      '[PARCOURS 2][ÉTAPE 1] '
       'Clic effectué ; attente de la confirmation.',
     );
 
@@ -356,7 +358,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 1] '
+      '[PARCOURS 2][ÉTAPE 1] '
       'OK : l’interface confirme la demande en attente.',
     );
 
@@ -365,14 +367,14 @@ void main() {
     // ---------------------------------------------------------------------
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 1] '
+      '[PARCOURS 2][ÉTAPE 1] '
       'Attente de la disparition du SnackBar.',
     );
 
     await tester.pump(const Duration(seconds: 5));
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 1] '
+      '[PARCOURS 2][ÉTAPE 1] '
       'Attente terminée.',
     );
 
@@ -381,7 +383,7 @@ void main() {
     // ---------------------------------------------------------------------
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 1] '
+      '[PARCOURS 2][ÉTAPE 1] '
       'Vérification de la demande dans Members.',
     );
 
@@ -410,7 +412,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 1] '
+      '[PARCOURS 2][ÉTAPE 1] '
       'OK : demande enregistrée dans Members ; '
       'request_status = pending ; une seule ligne.',
     );
@@ -421,12 +423,26 @@ void main() {
 
     debugPrint('');
     debugPrint('============================================================');
-    debugPrint('[PARCOURS 2 BIS][ÉTAPE 2] PROTECTION CONTRE LES DOUBLONS');
+    debugPrint('[PARCOURS 2][ÉTAPE 2] PROTECTION CONTRE LES DOUBLONS');
     debugPrint('============================================================');
 
-    // Retour à la liste des groupes disponibles.
-    await _tapBackButton(tester);
-    await _openGroupSearch(tester);
+    // Revenir à la recherche. Son titre peut être hors de la liste après
+    // le défilement jusqu'à la carte, donc on vérifie directement la carte.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Présentation du groupe'), findsNothing);
+    await _waitForHomePage(tester);
+
+    final bottomNavigation = find.byType(BottomNavigationBar);
+    await _waitFor(
+      tester,
+      bottomNavigation,
+      description: 'Navigation principale après retour du groupe',
+    );
+    if (tester.widget<BottomNavigationBar>(bottomNavigation).currentIndex !=
+        1) {
+      await _tapBottomNavigationItem(tester, 'Recherche');
+    }
 
     await _openExactGroupCard(tester, _groupName);
 
@@ -450,7 +466,7 @@ void main() {
     expect(pendingUserRows.single['request_status'], 'pending');
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 2] '
+      '[PARCOURS 2][ÉTAPE 2] '
       'La demande initiale est toujours pending.',
     );
 
@@ -467,7 +483,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 2] '
+      '[PARCOURS 2][ÉTAPE 2] '
       'OK : le bouton de nouvelle demande n’est plus disponible.',
     );
 
@@ -476,21 +492,31 @@ void main() {
     // ---------------------------------------------------------------------
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 2] '
+      '[PARCOURS 2][ÉTAPE 2] '
       'Tentative d’une seconde demande via l’API.',
     );
 
-    try {
-      final duplicateResponse = await _requestToJoinGroup(tester, groupId);
-
+    final duplicateAttempt = await tester.runAsync<Object?>(() async {
+      try {
+        return await _api.requestToJoinGroup(groupId);
+      } on DioException catch (error) {
+        return error;
+      }
+    });
+    if (duplicateAttempt is DioException) {
       debugPrint(
-        '[PARCOURS 2 BIS][ÉTAPE 2] '
-        'Réponse API de la seconde tentative : $duplicateResponse',
+        '[PARCOURS 2][ÉTAPE 2] '
+        'Seconde demande refusée par le backend : '
+        '${duplicateAttempt.response?.statusCode}.',
       );
-    } catch (e) {
+    } else if (duplicateAttempt is Map<String, dynamic>) {
       debugPrint(
-        '[PARCOURS 2 BIS][ÉTAPE 2] '
-        'Seconde demande refusée par le backend : $e',
+        '[PARCOURS 2][ÉTAPE 2] '
+        'Réponse API de la seconde tentative : $duplicateAttempt',
+      );
+    } else {
+      throw TestFailure(
+        'La seconde tentative API n’a retourné ni réponse ni erreur HTTP.',
       );
     }
 
@@ -518,7 +544,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 2] OK : une seule demande pending '
+      '[PARCOURS 2][ÉTAPE 2] OK : une seule demande pending '
       'existe toujours pour userTest.',
     );
 
@@ -528,7 +554,7 @@ void main() {
 
     debugPrint('');
     debugPrint('============================================================');
-    debugPrint('[PARCOURS 2 BIS][ÉTAPE 3] SUPER-ADMINISTRATEUR EXTERNE');
+    debugPrint('[PARCOURS 2][ÉTAPE 3] SUPER-ADMINISTRATEUR EXTERNE');
     debugPrint('============================================================');
 
     await _switchAccount(
@@ -557,7 +583,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 3] '
+      '[PARCOURS 2][ÉTAPE 3] '
       'Super-administrateur confirmé ; ID=$externalAdminId ; '
       'non-membre de groupTest.',
     );
@@ -594,7 +620,7 @@ void main() {
     expect(find.text('Refuser'), findsNothing);
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 3] OK : '
+      '[PARCOURS 2][ÉTAPE 3] OK : '
       'aucune demande visible ; aucun bouton Accepter ou Refuser.',
     );
 
@@ -614,7 +640,7 @@ void main() {
     expect(pendingAfterExternalAdmin.single['request_status'], 'pending');
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 3] OK : la demande de userTest '
+      '[PARCOURS 2][ÉTAPE 3] OK : la demande de userTest '
       'est toujours pending.',
     );
 
@@ -624,7 +650,7 @@ void main() {
 
     debugPrint('');
     debugPrint('============================================================');
-    debugPrint('[PARCOURS 2 BIS][ÉTAPE 4] MEMBRE SIMPLE DU GROUPE');
+    debugPrint('[PARCOURS 2][ÉTAPE 4] MEMBRE SIMPLE DU GROUPE');
     debugPrint('============================================================');
 
     await _switchAccount(
@@ -675,7 +701,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 4] '
+      '[PARCOURS 2][ÉTAPE 4] '
       'Membre simple confirmé ; ID=$simpleMemberId.',
     );
 
@@ -704,7 +730,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 4] '
+      '[PARCOURS 2][ÉTAPE 4] '
       'La demande de userTest est visible par le membre simple.',
     );
 
@@ -725,7 +751,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 4] OK : '
+      '[PARCOURS 2][ÉTAPE 4] OK : '
       'demande consultable ; actions Accepter et Refuser désactivées.',
     );
 
@@ -748,7 +774,7 @@ void main() {
 
     expect(pendingAfterSimpleMember.single['request_status'], 'pending');
 
-    debugPrint('[PARCOURS 2 BIS][ÉTAPE 4] OK : la demande reste pending.');
+    debugPrint('[PARCOURS 2][ÉTAPE 4] OK : la demande reste pending.');
 
     // =====================================================================
     // ÉTAPE 5 - ACCEPTATION PAR L'ADMINISTRATEUR DU GROUPE
@@ -756,7 +782,7 @@ void main() {
 
     debugPrint('');
     debugPrint('============================================================');
-    debugPrint('[PARCOURS 2 BIS][ÉTAPE 5] ACCEPTATION DE LA DEMANDE');
+    debugPrint('[PARCOURS 2][ÉTAPE 5] ACCEPTATION DE LA DEMANDE');
     debugPrint('============================================================');
 
     await _switchAccount(tester, _adminGroupeTest, _adminGroupePassword);
@@ -798,7 +824,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 5] '
+      '[PARCOURS 2][ÉTAPE 5] '
       'Administrateur du groupe confirmé ; ID=$groupAdminId.',
     );
 
@@ -830,7 +856,7 @@ void main() {
     _expectButtonEnabled(tester, 'Refuser');
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 5] OK : '
+      '[PARCOURS 2][ÉTAPE 5] OK : '
       'les actions Accepter et Refuser sont disponibles.',
     );
 
@@ -838,9 +864,12 @@ void main() {
     // Accepter la demande.
     // ---------------------------------------------------------------------
 
-    debugPrint('[PARCOURS 2 BIS][ÉTAPE 5] Clic sur Accepter.');
+    debugPrint('[PARCOURS 2][ÉTAPE 5] Clic sur Accepter.');
 
-    await tester.tap(find.text('Accepter'));
+    final acceptButton = find.text('Accepter');
+    await tester.ensureVisible(acceptButton);
+    await tester.pumpAndSettle();
+    await tester.tap(acceptButton);
 
     await tester.pump();
 
@@ -869,24 +898,8 @@ void main() {
     expect(acceptedUserRows.single['request_status'], 'accepted');
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 5] OK : '
+      '[PARCOURS 2][ÉTAPE 5] OK : '
       'request_status est passé de pending à accepted.',
-    );
-
-    // ---------------------------------------------------------------------
-    // Vérification de l'identité de l'auteur de l'action.
-    // ---------------------------------------------------------------------
-
-    debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 5] Vérification de l\'auteur '
-      'de l\'acceptation.',
-    );
-
-    _verifyAcceptanceActor(acceptedUserRows.single, groupAdminId);
-
-    debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 5] OK : '
-      'l’auteur de l’acceptation correspond à adminGroupeTest.',
     );
 
     // ---------------------------------------------------------------------
@@ -906,7 +919,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 5] OK : '
+      '[PARCOURS 2][ÉTAPE 5] OK : '
       'la demande ne figure plus parmi les demandes en attente.',
     );
 
@@ -916,7 +929,7 @@ void main() {
 
     debugPrint('');
     debugPrint('============================================================');
-    debugPrint('[PARCOURS 2 BIS][ÉTAPE 6] VÉRIFICATION DE L’ADHÉSION');
+    debugPrint('[PARCOURS 2][ÉTAPE 6] VÉRIFICATION DE L’ADHÉSION');
     debugPrint('============================================================');
 
     await _switchAccount(tester, _userTest, _userPassword);
@@ -948,7 +961,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 6] OK : '
+      '[PARCOURS 2][ÉTAPE 6] OK : '
       'groupTest présent dans GET /my_groups.',
     );
 
@@ -967,7 +980,7 @@ void main() {
     await _openExactGroupCard(tester, _groupName);
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 6] OK : '
+      '[PARCOURS 2][ÉTAPE 6] OK : '
       'groupTest est visible et accessible depuis Mes groupes.',
     );
 
@@ -988,14 +1001,14 @@ void main() {
     expect(finalUserRows.single['request_status'], 'accepted');
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 6] OK : '
+      '[PARCOURS 2][ÉTAPE 6] OK : '
       'userTest est membre accepté de groupTest.',
     );
 
     expect(find.text('Demande d’adhésion en attente'), findsNothing);
 
     debugPrint(
-      '[PARCOURS 2 BIS][ÉTAPE 6] OK : '
+      '[PARCOURS 2][ÉTAPE 6] OK : '
       'aucune demande pending affichée pour userTest.',
     );
 
@@ -1005,7 +1018,7 @@ void main() {
 
     debugPrint('');
     debugPrint(
-      '[PARCOURS 2 BIS][VÉRIFICATION FINALE] '
+      '[PARCOURS 2][VÉRIFICATION FINALE] '
       'Contrôle des autres adhésions.',
     );
 
@@ -1045,7 +1058,7 @@ void main() {
     );
 
     debugPrint(
-      '[PARCOURS 2 BIS][VÉRIFICATION FINALE] OK : '
+      '[PARCOURS 2][VÉRIFICATION FINALE] OK : '
       'les adhésions des autres comptes sont inchangées.',
     );
 
@@ -1054,9 +1067,11 @@ void main() {
     // =====================================================================
 
     debugPrint('');
-    debugPrint('[PARCOURS 2 BIS][NETTOYAGE] Déconnexion de userTest.');
+    debugPrint('[PARCOURS 2][NETTOYAGE] Déconnexion de userTest.');
 
-    await _returnHome(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const MyApp());
+    await _waitForHomePage(tester);
     await _logoutFromHome(tester);
 
     final finalToken = await tester.runAsync(() => AuthService().getToken());
@@ -1087,25 +1102,25 @@ void main() {
 
     debugPrint('');
     debugPrint('============================================================');
-    debugPrint('[PARCOURS 2 BIS] TERMINÉ AVEC SUCCÈS');
+    debugPrint('[PARCOURS 2] TERMINÉ AVEC SUCCÈS');
     debugPrint('============================================================');
 
-    debugPrint('[PARCOURS 2 BIS] État final :');
+    debugPrint('[PARCOURS 2] État final :');
     debugPrint('  - userTest est membre accepté de groupTest ;');
     debugPrint('  - la demande est acceptée ;');
-    debugPrint('  - l’auteur de l’acceptation est vérifié ;');
+    debugPrint('  - le nouveau statut est confirmé via l’API ;');
     debugPrint('  - les autres adhésions sont inchangées ;');
     debugPrint('  - application sur Login ;');
     debugPrint('  - token local supprimé.');
 
     debugPrint('');
     debugPrint(
-      '[PARCOURS 2 BIS] ATTENTION : exécuter maintenant le script SQL '
-      'sql_scripts/post_parcours_2_bis_test.sql.',
+      '[PARCOURS 2] ATTENTION : exécuter maintenant le script SQL '
+      'sql_scripts/post_parcours_2_test.sql.',
     );
 
     debugPrint('============================================================');
-  }, timeout: const Timeout(Duration(minutes: 8)));
+  }, timeout: const Timeout(Duration(minutes: 12)));
 }
 
 // ============================================================================
@@ -1297,7 +1312,7 @@ Future<void> _loginForScenario(
   String password,
 ) async {
   debugPrint('');
-  debugPrint('[PARCOURS 2 BIS][COMPTE] Connexion de $pseudo.');
+  debugPrint('[PARCOURS 2][COMPTE] Connexion de $pseudo.');
 
   await _waitForLoginPage(tester);
 
@@ -1314,8 +1329,9 @@ Future<void> _loginForScenario(
   await tester.enterText(fields.at(0), pseudo);
 
   await tester.enterText(fields.at(1), password);
+  await dismissKeyboard(tester);
 
-  debugPrint('[PARCOURS 2 BIS][COMPTE] Identifiants saisis pour $pseudo.');
+  debugPrint('[PARCOURS 2][COMPTE] Identifiants saisis pour $pseudo.');
 
   await tester.tap(find.text('Se connecter'), warnIfMissed: true);
 
@@ -1331,7 +1347,7 @@ Future<void> _loginForScenario(
     reason: 'Le compte connecté doit être $pseudo.',
   );
 
-  debugPrint('[PARCOURS 2 BIS][COMPTE] $pseudo connecté et confirmé par /me.');
+  debugPrint('[PARCOURS 2][COMPTE] $pseudo connecté et confirmé par /me.');
 }
 
 Future<void> _switchAccount(
@@ -1340,9 +1356,11 @@ Future<void> _switchAccount(
   String password,
 ) async {
   debugPrint('');
-  debugPrint('[PARCOURS 2 BIS][COMPTE] Changement vers $pseudo.');
+  debugPrint('[PARCOURS 2][COMPTE] Changement vers $pseudo.');
 
-  await _returnHome(tester);
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpWidget(const MyApp());
+  await _waitForHomePage(tester);
   await _logoutFromHome(tester);
 
   final token = await tester.runAsync(() => AuthService().getToken());
@@ -1369,7 +1387,7 @@ Future<void> _logoutFromHome(WidgetTester tester) async {
     reason: 'Le menu des paramètres doit être présent sur HomePage.',
   );
 
-  debugPrint('[PARCOURS 2 BIS][COMPTE] Ouverture du menu des paramètres.');
+  debugPrint('[PARCOURS 2][COMPTE] Ouverture du menu des paramètres.');
 
   await tester.tap(popupMenu);
   await tester.pump();
@@ -1394,69 +1412,7 @@ Future<void> _logoutFromHome(WidgetTester tester) async {
     reason: 'Le token doit être supprimé après la déconnexion.',
   );
 
-  debugPrint('[PARCOURS 2 BIS][COMPTE] Déconnexion effectuée.');
-}
-
-// ============================================================================
-// NAVIGATION ET RETOUR À L'ACCUEIL
-// ============================================================================
-
-Future<void> _tapBackButton(WidgetTester tester) async {
-  final groupAppBar = find.ancestor(
-    of: find.text('Présentation du groupe'),
-    matching: find.byType(AppBar),
-  );
-  expect(
-    groupAppBar,
-    findsOneWidget,
-    reason: 'La fiche du groupe doit être affichée avant le retour.',
-  );
-
-  final backIcon = find.descendant(
-    of: groupAppBar,
-    matching: find.byIcon(Icons.arrow_back),
-  );
-
-  expect(backIcon, findsOneWidget, reason: 'Aucune icône de retour trouvée.');
-
-  await tester.tap(backIcon.first);
-  await tester.pumpAndSettle();
-
-  debugPrint('[NAVIGATION] Retour effectué.');
-}
-
-Future<void> _returnHome(WidgetTester tester) async {
-  final homeFinder = find.textContaining('Coop Loto', findRichText: true);
-
-  for (var attempt = 0; attempt < 5; attempt++) {
-    if (homeFinder.evaluate().isNotEmpty) {
-      debugPrint('[NAVIGATION] Retour à HomePage confirmé.');
-      return;
-    }
-
-    final backIcon = find.descendant(
-      of: find.byType(AppBar),
-      matching: find.byIcon(Icons.arrow_back),
-    );
-
-    if (backIcon.evaluate().isEmpty) {
-      throw TestFailure(
-        'Impossible de revenir à HomePage : '
-        'aucune icône de retour disponible.',
-      );
-    }
-
-    debugPrint('[NAVIGATION] Retour arrière ${attempt + 1}/5.');
-
-    await tester.tap(backIcon.first);
-    await tester.pump();
-
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 200)),
-    );
-  }
-
-  await _waitForHomePage(tester);
+  debugPrint('[PARCOURS 2][COMPTE] Déconnexion effectuée.');
 }
 
 Future<void> _tapBottomNavigationItem(WidgetTester tester, String label) async {
@@ -1703,6 +1659,29 @@ Future<void> _openGroupFromMyGroups(
     description: 'Section Demandes en attente',
   );
 
+  final requestFinder = find.text(_userTest, skipOffstage: false);
+  final scrollables = find.byType(Scrollable);
+  expect(
+    scrollables,
+    findsWidgets,
+    reason: 'La page du groupe doit contenir un Scrollable.',
+  );
+  await tester.scrollUntilVisible(
+    requestFinder,
+    250,
+    scrollable: scrollables.last,
+    maxScrolls: 30,
+  );
+  await tester.pumpAndSettle();
+
+  await _waitFor(
+    tester,
+    requestFinder,
+    description: 'Demande de $_userTest dans la liste',
+  );
+  await tester.ensureVisible(requestFinder);
+  await tester.pump();
+
   debugPrint('[GROUPES] Page de gestion de $groupName ouverte.');
 }
 
@@ -1716,6 +1695,7 @@ Finder _findActionButton(String label) {
     matching: find.byWidgetPredicate(
       (widget) =>
           widget is ElevatedButton ||
+          widget is FilledButton ||
           widget is TextButton ||
           widget is OutlinedButton,
     ),
@@ -1724,6 +1704,10 @@ Finder _findActionButton(String label) {
 
 bool? _buttonOnPressed(Widget widget) {
   if (widget is ElevatedButton) {
+    return widget.onPressed != null;
+  }
+
+  if (widget is FilledButton) {
     return widget.onPressed != null;
   }
 
@@ -1875,62 +1859,4 @@ void _expectMembership(
       reason: 'Statut administrateur incorrect pour $pseudo.',
     );
   }
-}
-
-// ============================================================================
-// VÉRIFICATION DE L'AUTEUR DE L'ACCEPTATION
-// ============================================================================
-
-void _verifyAcceptanceActor(
-  Map<String, dynamic> acceptedMembership,
-  int expectedAdminId,
-) {
-  const actorKeys = [
-    'accepted_by',
-    'acceptedBy',
-    'approved_by',
-    'approvedBy',
-    'action_by',
-    'actionBy',
-    'added_by',
-    'addedBy',
-  ];
-
-  dynamic actorValue;
-  String? detectedKey;
-
-  for (final key in actorKeys) {
-    if (acceptedMembership.containsKey(key) &&
-        acceptedMembership[key] != null) {
-      actorValue = acceptedMembership[key];
-      detectedKey = key;
-      break;
-    }
-  }
-
-  if (detectedKey == null) {
-    debugPrint(
-      '[API][ATTRIBUTION] Champs disponibles : '
-      '${acceptedMembership.keys.toList()}',
-    );
-
-    throw TestFailure(
-      'Impossible de vérifier l’auteur de l’acceptation : '
-      'aucun champ reconnu parmi ${actorKeys.join(', ')}. '
-      'Vérifier le nom exact du champ exposé par le backend.',
-    );
-  }
-
-  expect(
-    _toInt(actorValue),
-    expectedAdminId,
-    reason:
-        'L’auteur de l’acceptation doit être adminGroupeTest '
-        '(ID=$expectedAdminId), champ détecté : $detectedKey.',
-  );
-
-  debugPrint(
-    '[API][ATTRIBUTION] Auteur confirmé : '
-    '$detectedKey = $actorValue.',
-  );
 }

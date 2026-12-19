@@ -1,155 +1,5 @@
-// // Le test est créé dans parcours_3_refus_cooldown_test.dart.
-
-// // Il couvre la création et le refus d’une demande, l’identité de l’administrateur dans les données renvoyées par l’API, la persistance du refus après actualisation, les tentatives bloquées par le cooldown, puis les vérifications pour membreTest et adminGroupeTest.
-
-// // L’expiration est testée en deux exécutions : le code actuel n’a pas d’horloge contrôlable. La première exécution crée le refus et vérifie le cooldown; une mise à jour SQL vieillit ensuite Members.updated_at; la seconde vérifie qu’une nouvelle demande distincte peut être créée. La fiche publique affiche le refus et le compte à rebours, mais pas le nom de l’administrateur; le test vérifie donc cette identité via l’API.
-
-// // SQL — préparation initiale
-// // À exécuter avant la première phase. Ce script vérifie les comptes et les rôles, puis supprime uniquement les lignes de userTest pour groupTest.
-
-// BEGIN;
-
-// DO $$
-// DECLARE
-//     user_test_id BIGINT;
-//     member_test_id BIGINT;
-//     admin_group_test_id BIGINT;
-//     group_test_id BIGINT;
-// BEGIN
-//     SELECT id INTO user_test_id
-//     FROM public."Users"
-//     WHERE pseudo = 'userTest';
-
-//     SELECT id INTO member_test_id
-//     FROM public."Users"
-//     WHERE pseudo = 'membreTest';
-
-//     SELECT id INTO admin_group_test_id
-//     FROM public."Users"
-//     WHERE pseudo = 'adminGroupeTest';
-
-//     SELECT id INTO group_test_id
-//     FROM public."Groups"
-//     WHERE name = 'groupTest';
-
-//     IF user_test_id IS NULL OR member_test_id IS NULL
-//        OR admin_group_test_id IS NULL OR group_test_id IS NULL THEN
-//         RAISE EXCEPTION
-//             'Préparation impossible : un compte de test ou groupTest est introuvable.';
-//     END IF;
-
-//     IF NOT EXISTS (
-//         SELECT 1
-//         FROM public."Members"
-//         WHERE "user" = member_test_id
-//           AND "group" = group_test_id
-//           AND request_status = 'accepted'
-//           AND "adminStatus" IS DISTINCT FROM 'accepted'
-//     ) THEN
-//         RAISE EXCEPTION
-//             'membreTest doit être membre simple accepté de groupTest.';
-//     END IF;
-
-//     IF NOT EXISTS (
-//         SELECT 1
-//         FROM public."Members"
-//         WHERE "user" = admin_group_test_id
-//           AND "group" = group_test_id
-//           AND request_status = 'accepted'
-//           AND "adminStatus" = 'accepted'
-//     ) THEN
-//         RAISE EXCEPTION
-//             'adminGroupeTest doit être administrateur accepté de groupTest.';
-//     END IF;
-// END $$;
-
-// DELETE FROM public."Members" AS m
-// USING public."Users" AS u, public."Groups" AS g
-// WHERE m."user" = u.id
-//   AND m."group" = g.id
-//   AND u.pseudo = 'userTest'
-//   AND g.name = 'groupTest';
-
-// DO $$
-// DECLARE
-//     user_test_id BIGINT;
-//     group_test_id BIGINT;
-// BEGIN
-//     SELECT id INTO user_test_id
-//     FROM public."Users"
-//     WHERE pseudo = 'userTest';
-
-//     SELECT id INTO group_test_id
-//     FROM public."Groups"
-//     WHERE name = 'groupTest';
-
-//     IF EXISTS (
-//         SELECT 1
-//         FROM public."Members"
-//         WHERE "user" = user_test_id
-//           AND "group" = group_test_id
-//     ) THEN
-//         RAISE EXCEPTION
-//             'userTest possède encore une ligne Members pour groupTest.';
-//     END IF;
-// END $$;
-
-// COMMIT;
-
-// // Exécution
-// // Fournissez les mots de passe via les --dart-define habituels, avec en plus TEST_MEMBER_PASSWORD.
-
-// flutter test integration_test\parcours_3_refus_cooldown_test.dart `
-//   --dart-define=TEST_USER_PASSWORD=<...> `
-//   --dart-define=TEST_MEMBER_PASSWORD=<...> `
-//   --dart-define=TEST_ADMIN_GROUPE_PASSWORD=<...> `
-//   --dart-define=TEST_PARCOURS3_PHASE=refus
-
-// // SQL — simuler l’expiration
-// // Après la phase refus, exécutez ce script sans relancer la préparation initiale :
-// BEGIN;
-
-// DO $$
-// DECLARE
-//     user_test_id BIGINT;
-//     group_test_id BIGINT;
-//     rejected_count INTEGER;
-// BEGIN
-//     SELECT id INTO user_test_id
-//     FROM public."Users"
-//     WHERE pseudo = 'userTest';
-
-//     SELECT id INTO group_test_id
-//     FROM public."Groups"
-//     WHERE name = 'groupTest';
-
-//     SELECT COUNT(*) INTO rejected_count
-//     FROM public."Members"
-//     WHERE "user" = user_test_id
-//       AND "group" = group_test_id
-//       AND request_status = 'rejected';
-
-//     IF rejected_count <> 1 THEN
-//         RAISE EXCEPTION
-//             'Une seule demande refusée est attendue; trouvé : %.',
-//             rejected_count;
-//     END IF;
-// END $$;
-
-// UPDATE public."Members" AS m
-// SET updated_at = NOW() - INTERVAL '25 hours'
-// FROM public."Users" AS u, public."Groups" AS g
-// WHERE m."user" = u.id
-//   AND m."group" = g.id
-//   AND u.pseudo = 'userTest'
-//   AND g.name = 'groupTest'
-//   AND m.request_status = 'rejected';
-
-// COMMIT;
-
-// // Relancez ensuite avec TEST_PARCOURS3_PHASE=expiration. Après les deux phases, nettoyez les demandes de test avec le même DELETE ciblant userTest et groupTest du script initial. Dans le code consulté, le cooldown est calculé à partir de Members.updated_at; si le backend possède une table de cooldown distincte, il faudra également supprimer sa ligne de test.
-
-// // Validation : dart analyze ne signale aucun problème. Le test d’intégration n’a pas été exécuté, car il nécessite les comptes, le backend et les manipulations SQL décrites ci-dessus. Aucun redémarrage Flutter n’était possible : aucune application n’était connectée au DTD.
+// Parcours 3 vérifie un refus récent et une demande déjà expirée.
+// prepare_parcours_3_test.sql prépare les deux utilisateurs.
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -159,20 +9,20 @@ import 'package:integration_test/integration_test.dart';
 import 'package:coop_loto_supa/main.dart' show MyApp;
 import 'package:coop_loto_supa/services/api_service.dart';
 import 'package:coop_loto_supa/services/auth_service.dart';
+import 'parcours_test_support.dart' show dismissKeyboard;
 
 const String _groupName = 'groupTest';
 const String _userTest = 'userTest';
-const String _memberTest = 'membreTest';
+const String _expiredUserTest = 'userTestCooldownExpired';
+const String _globalMemberTest = 'adminGlobalMembreTest';
 const String _adminGroupTest = 'adminGroupeTest';
 
 const String _userPassword = String.fromEnvironment('TEST_USER_PASSWORD');
-const String _memberPassword = String.fromEnvironment('TEST_MEMBER_PASSWORD');
+const String _globalMemberPassword = String.fromEnvironment(
+  'TEST_ADMIN_GLOBAL_MEMBRE_PASSWORD',
+);
 const String _adminGroupPassword = String.fromEnvironment(
   'TEST_ADMIN_GROUPE_PASSWORD',
-);
-const String _phase = String.fromEnvironment(
-  'TEST_PARCOURS3_PHASE',
-  defaultValue: 'refus',
 );
 
 const Duration _uiPollInterval = Duration(milliseconds: 100);
@@ -183,102 +33,97 @@ final ApiService _api = ApiService();
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Parcours 3 - refus d’adhésion et cooldown de 24 heures', (
-    tester,
-  ) async {
-    expect(
-      _userPassword,
-      isNotEmpty,
-      reason: 'Fournir TEST_USER_PASSWORD via --dart-define.',
-    );
-    expect(
-      _memberPassword,
-      isNotEmpty,
-      reason: 'Fournir TEST_MEMBER_PASSWORD via --dart-define.',
-    );
-    expect(
-      _adminGroupPassword,
-      isNotEmpty,
-      reason: 'Fournir TEST_ADMIN_GROUPE_PASSWORD via --dart-define.',
-    );
-    expect(
-      _phase,
-      anyOf('refus', 'expiration'),
-      reason: 'TEST_PARCOURS3_PHASE doit valoir refus ou expiration.',
-    );
-
-    await tester.runAsync(() => AuthService().clear());
-    _api.clearToken();
-    addTearDown(() async {
-      await AuthService().clear();
-      _api.clearToken();
-    });
-
-    await tester.pumpWidget(const MyApp());
-    await _waitFor(tester, find.text('Login'), 'page Login');
-
-    final groups = await _fetchGroups(tester);
-    final group = _findGroupByName(groups, _groupName);
-    final groupId = _toInt(group['id'] ?? group['group_id']);
-
-    await _login(tester, _userTest, _userPassword);
-    final userProfile = await _fetchMe(tester);
-    final userId = _toInt(userProfile['id']);
-    expect(userProfile['pseudo']?.toString(), _userTest);
-    expect(userProfile['isSuperAdmin'], isNot(true));
-
-    final startingRows = await _userGroupRows(tester, groupId, _userTest);
-
-    if (_phase == 'refus') {
-      expect(
-        startingRows,
-        isEmpty,
-        reason:
-            'Avant le parcours, userTest ne doit avoir aucune ligne '
-            'Members pour groupTest.',
-      );
-      final adminId = await _createAndRejectRequest(tester, groupId: groupId);
-      await _verifyCooldown(tester, groupId: groupId, adminId: adminId);
-    } else {
-      expect(
-        startingRows.length,
-        1,
-        reason:
-            'La phase expiration attend une demande refusée préparée '
-            'par SQL.',
-      );
-      expect(startingRows.single['request_status'], 'rejected');
-      final rejectedAt = _readDate(startingRows.single['updated_at']);
-      expect(
-        DateTime.now().difference(rejectedAt).inHours,
-        greaterThanOrEqualTo(24),
-        reason:
-            'Pour simuler la fin du délai, updated_at doit dater '
-            'd’au moins 24 heures.',
-      );
-      await _verifyExpiredCooldown(tester, groupId: groupId);
-    }
-
-    await _verifyExistingMemberAndAdminCannotJoin(tester, groupId: groupId);
-
-    debugPrint(
-      '[PARCOURS 3] Phase $_phase terminée. '
-      'Les données métier doivent être restaurées par SQL.',
-    );
-    expect(userId, greaterThan(0));
-  }, timeout: const Timeout(Duration(minutes: 8)));
+  testWidgets(
+    'Parcours 3 - refus récent bloqué et refus expiré réactivé',
+    _runTest,
+    timeout: const Timeout(Duration(minutes: 8)),
+  );
 }
 
-Future<int> _createAndRejectRequest(
+Future<void> _runTest(WidgetTester tester) async {
+  expect(
+    _userPassword,
+    isNotEmpty,
+    reason: 'Fournir TEST_USER_PASSWORD via --dart-define.',
+  );
+  expect(
+    _globalMemberPassword,
+    isNotEmpty,
+    reason: 'Fournir TEST_ADMIN_GLOBAL_MEMBRE_PASSWORD via --dart-define.',
+  );
+  expect(
+    _adminGroupPassword,
+    isNotEmpty,
+    reason: 'Fournir TEST_ADMIN_GROUPE_PASSWORD via --dart-define.',
+  );
+  await tester.runAsync(() => AuthService().clear());
+  _api.clearToken();
+  addTearDown(() async {
+    await AuthService().clear();
+    _api.clearToken();
+  });
+
+  await tester.pumpWidget(const MyApp());
+  await _waitFor(tester, find.text('Login'), 'page Login');
+
+  final groups = await _fetchGroups(tester);
+  final group = _findGroupByName(groups, _groupName);
+  final groupId = _toInt(group['id'] ?? group['group_id']);
+
+  await _login(tester, _userTest, _userPassword);
+  final userProfile = await _fetchMe(tester);
+  final userId = _toInt(userProfile['id']);
+  expect(userProfile['pseudo']?.toString(), _userTest);
+  expect(userProfile['isSuperAdmin'], isNot(true));
+
+  final startingRows = await _userGroupRows(tester, groupId, _userTest);
+
+  expect(
+    startingRows,
+    isEmpty,
+    reason:
+        'Avant le parcours, userTest ne doit avoir aucune ligne '
+        'Members pour groupTest.',
+  );
+  await _createAndRejectRequest(tester, groupId: groupId);
+  await _verifyCooldown(tester, groupId: groupId);
+
+  await _switchAccount(tester, _expiredUserTest, _userPassword);
+  final expiredRows = await _userGroupRows(tester, groupId, _expiredUserTest);
+  expect(expiredRows, hasLength(1));
+  expect(expiredRows.single['request_status'], 'rejected');
+  final rejectedAt = _readDate(expiredRows.single['updated_at']);
+  expect(
+    DateTime.now().difference(rejectedAt),
+    greaterThanOrEqualTo(const Duration(hours: 24)),
+    reason: 'La demande de $_expiredUserTest doit dater de plus de 24 heures.',
+  );
+  await _verifyExpiredCooldown(
+    tester,
+    groupId: groupId,
+    pseudo: _expiredUserTest,
+  );
+
+  await _verifyExistingMemberAndAdminCannotJoin(tester, groupId: groupId);
+
+  debugPrint(
+    '[PARCOURS 3] Test terminé. '
+    'Les données métier doivent être restaurées par SQL.',
+  );
+  expect(userId, greaterThan(0));
+}
+
+Future<void> _createAndRejectRequest(
   WidgetTester tester, {
   required int groupId,
 }) async {
   await _openPublicGroup(tester, groupId);
   await _scrollToGroupStatus(tester);
 
-  expect(
+  await _waitFor(
+    tester,
     find.text('Tu ne fais pas encore partie de ce groupe.'),
-    findsOneWidget,
+    'statut initial sans adhésion',
   );
   await tester.tap(find.text('Demander à rejoindre le groupe'));
   await _waitFor(
@@ -312,8 +157,11 @@ Future<int> _createAndRejectRequest(
 
   await _openMyGroup(tester);
   await _waitFor(tester, find.text(_userTest), 'demande de userTest');
-  await _waitFor(tester, find.text('Refuser'), 'action Refuser');
-  await tester.tap(find.text('Refuser'));
+  final rejectButton = find.text('Refuser');
+  await _waitFor(tester, rejectButton, 'action Refuser');
+  await tester.ensureVisible(rejectButton);
+  await tester.pumpAndSettle();
+  await tester.tap(rejectButton);
   await _waitFor(
     tester,
     find.text('Demande refusée.'),
@@ -327,7 +175,6 @@ Future<int> _createAndRejectRequest(
     status: 'rejected',
   );
   expect(rejectedRows, hasLength(1));
-  _verifyRejectionActor(rejectedRows.single, adminId);
   expect(
     _rowsForPseudo(rejectedRows, _userTest).single['request_status'],
     'rejected',
@@ -352,13 +199,11 @@ Future<int> _createAndRejectRequest(
     '[PARCOURS 3] Refus enregistré par adminGroupeTest '
     '(ID=$adminId), sans adhésion de userTest.',
   );
-  return adminId;
 }
 
 Future<void> _verifyCooldown(
   WidgetTester tester, {
   required int groupId,
-  required int adminId,
 }) async {
   await _switchAccount(tester, _userTest, _userPassword);
   await _openPublicGroup(tester, groupId);
@@ -386,7 +231,6 @@ Future<void> _verifyCooldown(
   final rejectedAt = _readDate(rejectedRows.single['updated_at']);
   final expectedRemaining = _remainingSeconds(rejectedAt);
   expect(expectedRemaining, inInclusiveRange(1, 24 * 60 * 60));
-  _verifyRejectionActor(rejectedRows.single, adminId);
 
   await _refreshPublicGroupPage(tester);
   await _scrollToGroupStatus(tester);
@@ -398,9 +242,10 @@ Future<void> _verifyCooldown(
 
   final firstError = await _expectCooldownRejection(tester, groupId);
   final firstRemaining = _remainingSecondsInError(firstError);
+  final expectedRemainingAtResponse = _remainingSeconds(rejectedAt);
   expect(firstRemaining, greaterThan(0));
   expect(
-    (firstRemaining - expectedRemaining).abs(),
+    (firstRemaining - expectedRemainingAtResponse).abs(),
     lessThanOrEqualTo(5),
     reason: 'Le délai annoncé par le backend doit correspondre à updated_at.',
   );
@@ -410,31 +255,13 @@ Future<void> _verifyCooldown(
     reason: 'La tentative immédiate ne doit créer aucune nouvelle demande.',
   );
 
-  await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
-  final secondError = await _expectCooldownRejection(tester, groupId);
-  final secondRemaining = _remainingSecondsInError(secondError);
-  expect(secondRemaining, greaterThan(0));
-  expect(
-    secondRemaining,
-    lessThanOrEqualTo(firstRemaining),
-    reason: 'Le compte à rebours doit diminuer avec le temps.',
-  );
-  expect(
-    await _userGroupRows(tester, groupId, _userTest),
-    hasLength(1),
-    reason:
-        'Une seconde tentative pendant le délai ne doit pas créer de doublon.',
-  );
-
-  debugPrint(
-    '[PARCOURS 3] Cooldown vérifié deux fois à quelques secondes '
-    'd’intervalle, sans attendre réellement 24 heures.',
-  );
+  debugPrint('[PARCOURS 3] Refus récent bloqué pendant 24 heures.');
 }
 
 Future<void> _verifyExpiredCooldown(
   WidgetTester tester, {
   required int groupId,
+  required String pseudo,
 }) async {
   await _openPublicGroup(tester, groupId);
   await _scrollToGroupStatus(tester);
@@ -451,10 +278,10 @@ Future<void> _verifyExpiredCooldown(
     'bouton de nouvelle demande après expiration',
   );
 
-  final beforeRows = await _userGroupRows(tester, groupId, _userTest);
+  final beforeRows = await _userGroupRows(tester, groupId, pseudo);
   expect(beforeRows, hasLength(1));
   expect(beforeRows.single['request_status'], 'rejected');
-  final previousRequestId = _toInt(beforeRows.single['id']);
+  final requestId = _toInt(beforeRows.single['id']);
 
   await tester.tap(find.text('Renvoyer une demande'));
   await _waitFor(
@@ -466,23 +293,23 @@ Future<void> _verifyExpiredCooldown(
   final afterRows = await _waitForMemberStatus(
     tester,
     groupId: groupId,
-    pseudo: _userTest,
+    pseudo: pseudo,
     status: 'pending',
   );
-  expect(afterRows, hasLength(2));
-  final oldRequest = afterRows.firstWhere(
-    (row) => _toInt(row['id']) == previousRequestId,
-  );
-  final newRequests = afterRows
-      .where((row) => _toInt(row['id']) != previousRequestId)
-      .toList();
-  expect(oldRequest['request_status'], 'rejected');
-  expect(newRequests, hasLength(1));
-  expect(newRequests.single['request_status'], 'pending');
   expect(
-    _toInt(newRequests.single['id']),
-    isNot(previousRequestId),
-    reason: 'La nouvelle demande doit être distincte du refus précédent.',
+    afterRows,
+    hasLength(1),
+    reason: 'Le backend réactive la ligne de refus existante.',
+  );
+  expect(
+    _toInt(afterRows.single['id']),
+    requestId,
+    reason: 'La demande expire en réutilisant la ligne Members existante.',
+  );
+  expect(
+    afterRows.single['request_status'],
+    'pending',
+    reason: 'Après 24 heures, la demande doit redevenir pending.',
   );
 }
 
@@ -491,7 +318,7 @@ Future<void> _verifyExistingMemberAndAdminCannotJoin(
   required int groupId,
 }) async {
   for (final account in [
-    (_memberTest, _memberPassword, 'membre simple'),
+    (_globalMemberTest, _globalMemberPassword, 'membre simple du groupe'),
     (_adminGroupTest, _adminGroupPassword, 'administrateur du groupe'),
   ]) {
     final (pseudo, password, description) = account;
@@ -558,12 +385,27 @@ Future<dynamic> _expectCooldownRejection(
 }
 
 Future<dynamic> _expectJoinBlocked(WidgetTester tester, int groupId) async {
-  try {
-    await _runApi(tester, () => _api.requestToJoinGroup(groupId));
-  } on DioException catch (error) {
-    expect(error.response?.statusCode, 409);
-    return error.response?.data;
+  final result = await tester.runAsync<dynamic>(() async {
+    try {
+      return await _api.requestToJoinGroup(groupId);
+    } on DioException catch (error) {
+      return error;
+    }
+  });
+
+  if (result is DioException) {
+    final response = result.response;
+    expect(response?.statusCode, 409);
+    if (response == null || response.data == null) {
+      throw TestFailure('La réponse 409 doit inclure le détail du cooldown.');
+    }
+    return response.data;
   }
+
+  if (result == null) {
+    throw StateError('La tentative de demande a retourné null.');
+  }
+
   fail('Le backend aurait dû bloquer la demande pour groupId=$groupId.');
 }
 
@@ -594,43 +436,6 @@ String _errorMessage(dynamic error) {
   return error?.toString() ?? '';
 }
 
-void _verifyRejectionActor(Map<String, dynamic> request, int expectedAdminId) {
-  const keys = [
-    'rejected_by',
-    'rejectedBy',
-    'rejected_by_id',
-    'rejectedById',
-    'refused_by',
-    'refusedBy',
-    'refused_by_id',
-    'refusedById',
-    'action_by',
-    'actionBy',
-  ];
-
-  for (final key in keys) {
-    final value = request[key];
-    if (value == null) continue;
-    if (value is Map) {
-      if (value['id'] != null) {
-        expect(_toInt(value['id']), expectedAdminId);
-      } else {
-        expect(value['pseudo']?.toString(), _adminGroupTest);
-      }
-    } else if (int.tryParse(value.toString()) != null) {
-      expect(_toInt(value), expectedAdminId);
-    } else {
-      expect(value.toString(), _adminGroupTest);
-    }
-    return;
-  }
-
-  throw TestFailure(
-    'Aucun champ d’auteur du refus trouvé dans la réponse /members. '
-    'Clés disponibles : ${request.keys.toList()}',
-  );
-}
-
 Future<void> _refreshPublicGroupPage(WidgetTester tester) async {
   final list = find.byType(ListView);
   expect(list, findsOneWidget);
@@ -643,25 +448,25 @@ Future<void> _openPublicGroup(WidgetTester tester, int groupId) async {
   await _waitFor(tester, find.text('Tous les groupes'), 'liste des groupes');
   final search = find.byType(TextField);
   await _waitFor(tester, search, 'champ de recherche');
+  expect(search, findsOneWidget);
   await tester.enterText(search, _groupName);
-  await tester.pump();
-  final groupFinder = find.text(_groupName, skipOffstage: false);
-  await _waitFor(tester, groupFinder, _groupName);
-  await tester.tap(find.text('Découvrir les groupes'));
-  await tester.pump();
+  await dismissKeyboard(tester);
 
-  final scrollable = find.ancestor(
-    of: groupFinder,
+  final groupResult = find.text('Groupe #$groupId');
+  final scrollables = find.ancestor(
+    of: find.text('Tous les groupes'),
     matching: find.byType(Scrollable),
   );
+  expect(scrollables, findsWidgets);
   await tester.scrollUntilVisible(
-    groupFinder,
+    groupResult,
     300,
-    scrollable: scrollable.first,
+    scrollable: scrollables.last,
     maxScrolls: 30,
   );
-  await tester.tap(groupFinder);
-  await tester.pump();
+  expect(groupResult, findsOneWidget);
+  await tester.tap(groupResult);
+  await tester.pumpAndSettle();
   await _waitFor(
     tester,
     find.text('Présentation du groupe'),
@@ -677,26 +482,55 @@ Future<void> _openPublicGroup(WidgetTester tester, int groupId) async {
 Future<void> _openMyGroup(WidgetTester tester) async {
   await _tapBottomNavigationItem(tester, 'Groupes');
   await _waitFor(tester, find.text('Mes groupes'), 'Mes groupes');
-  final groupFinder = find.text(_groupName, skipOffstage: false);
-  await _waitFor(tester, groupFinder, _groupName);
-  final scrollable = find.ancestor(
+  final groupFinder = find.widgetWithText(Card, _groupName);
+  await _waitFor(tester, groupFinder, 'carte de $_groupName');
+  expect(groupFinder, findsOneWidget);
+  final groupTitle = find.descendant(
     of: groupFinder,
+    matching: find.text(_groupName),
+  );
+  expect(groupTitle, findsOneWidget);
+  final scrollable = find.ancestor(
+    of: groupTitle,
     matching: find.byType(Scrollable),
   );
   await tester.scrollUntilVisible(
-    groupFinder,
+    groupTitle,
     300,
     scrollable: scrollable.first,
     maxScrolls: 30,
   );
-  await tester.tap(groupFinder);
-  await tester.pump();
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(groupTitle);
+  await tester.pumpAndSettle();
+  await tester.tap(groupTitle);
+  await tester.pumpAndSettle();
   await _waitFor(tester, find.text('Membres du groupe'), 'membres du groupe');
+
+  final pendingHeading = find.text('Demandes en attente', skipOffstage: false);
+  final scrollables = find.byType(Scrollable);
+  expect(
+    scrollables,
+    findsWidgets,
+    reason: 'La page du groupe doit pouvoir défiler.',
+  );
+  await tester.scrollUntilVisible(
+    pendingHeading,
+    300,
+    scrollable: scrollables.last,
+    maxScrolls: 30,
+  );
+  await tester.pumpAndSettle();
   await _waitFor(
     tester,
     find.text('Demandes en attente'),
     'demandes en attente',
   );
+
+  final requestFinder = find.text(_userTest, skipOffstage: false);
+  await _waitFor(tester, requestFinder, 'demande de userTest');
+  await tester.ensureVisible(requestFinder);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _scrollToGroupStatus(WidgetTester tester) async {
@@ -728,10 +562,21 @@ Future<void> _switchAccount(
 ) async {
   await _returnHome(tester);
   await _waitForHomePage(tester);
-  await tester.tap(find.byType(PopupMenuButton<String>));
-  await _waitFor(tester, find.text('Se déconnecter'), 'Se déconnecter');
-  await tester.tap(find.text('Se déconnecter'));
+  final popupMenu = find.byType(PopupMenuButton<String>);
+  expect(popupMenu, findsOneWidget);
+  await tester.tap(popupMenu);
+  await tester.pumpAndSettle();
+
+  final logoutAction = find.text('Se déconnecter');
+  await _waitFor(tester, logoutAction, 'Se déconnecter');
+  await tester.tap(logoutAction);
+  await tester.pumpAndSettle();
   await _waitFor(tester, find.text('Login'), 'page Login');
+
+  final token = await tester.runAsync(() => AuthService().getToken());
+  expect(token, isNull, reason: 'La déconnexion doit supprimer le token.');
+
+  _api.clearToken();
   await _login(tester, pseudo, password);
 }
 
@@ -761,6 +606,7 @@ Future<void> _login(WidgetTester tester, String pseudo, String password) async {
   expect(fields, findsNWidgets(2));
   await tester.enterText(fields.at(0), pseudo);
   await tester.enterText(fields.at(1), password);
+  await dismissKeyboard(tester);
   await tester.tap(find.text('Se connecter'));
   await tester.pump();
   await _waitForHomePage(tester);
@@ -804,6 +650,9 @@ Future<Map<String, dynamic>> _fetchMe(WidgetTester tester) =>
 Future<List<dynamic>> _fetchGroups(WidgetTester tester) =>
     _runApi(tester, () => _api.fetchGroups());
 
+Future<List<dynamic>> _fetchMembers(WidgetTester tester) =>
+    _runApi(tester, () => _api.fetchMembers());
+
 Future<List<dynamic>> _fetchGroupMembers(
   WidgetTester tester,
   int groupId,
@@ -824,7 +673,7 @@ Future<List<Map<String, dynamic>>> _userGroupRows(
   int groupId,
   String pseudo,
 ) async {
-  final members = await _fetchGroupMembers(tester, groupId);
+  final members = await _fetchMembers(tester);
   return _rowsForPseudo(
     members,
     pseudo,

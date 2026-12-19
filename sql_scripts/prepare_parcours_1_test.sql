@@ -32,6 +32,35 @@ BEGIN
     END IF;
 END $$;
 
+DO $$
+BEGIN
+    IF to_regclass('public."Parcours1_Members_Backup"') IS NOT NULL
+       OR to_regclass('public."Parcours1_Missing_User_Backup"') IS NOT NULL THEN
+        RAISE EXCEPTION
+            'Une sauvegarde Parcours 1 existe déjà; exécuter '
+            'reset_test_suite.sql avant de recommencer.';
+    END IF;
+END $$;
+
+CREATE TABLE public."Parcours1_Members_Backup" AS
+SELECT m.*
+FROM public."Members" AS m
+JOIN public."Users" AS u ON u.id = m."user"
+WHERE u.pseudo IN ('userTest', 'userInexistantTest')
+   OR (
+       u.pseudo = 'adminGlobalExterneTest'
+       AND m."group" = (
+           SELECT id
+           FROM public."Groups"
+           WHERE name = 'groupTest'
+       )
+   );
+
+CREATE TABLE public."Parcours1_Missing_User_Backup" AS
+SELECT *
+FROM public."Users"
+WHERE pseudo = 'userInexistantTest';
+
 
 -- ============================================================================
 -- 2. NETTOYAGE DES ANCIENNES LIGNES MEMBERS
